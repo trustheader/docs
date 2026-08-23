@@ -206,3 +206,25 @@ def test_a_scalar_where_a_table_is_expected_is_rejected(tmp_path, table):
     )
     with pytest.raises(ManifestError, match=rf"\[{table}\] must be a table"):
         load_manifest(path)
+
+
+def test_a_literal_attribute_span_fails_the_build(tmp_path):
+    """`[text]{.class}` renders as visible markup — attr_list needs a real element."""
+    source = write_source(
+        tmp_path,
+        MINIMAL_MANIFEST,
+        {"index.md": "# Home\n\nStatus: [Implemented]{.status-implemented}\n"},
+    )
+    with pytest.raises(ManifestError, match="cannot create a span"):
+        stage(source, tmp_path / "work", SOURCE, base_config(), BRAND_CSS)
+
+
+def test_an_attribute_list_on_a_real_element_is_allowed(tmp_path):
+    """The guard must not fire on the legitimate uses of attr_list."""
+    source = write_source(
+        tmp_path,
+        MINIMAL_MANIFEST,
+        {"index.md": "# Home\n\nA `code`{.x} span, a table {.y}, and <span class=\"z\">HTML</span>.\n"},
+    )
+    stage(source, tmp_path / "work", SOURCE, base_config(), BRAND_CSS)
+    assert (tmp_path / "work/docs/index.md").is_file()

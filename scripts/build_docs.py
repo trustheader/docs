@@ -16,6 +16,7 @@ import base64
 import copy
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -173,6 +174,27 @@ def clone_source(source: dict[str, str], destination: Path, token: str | None) -
     return destination
 
 
+# `attr_list` attaches attributes to an element that already exists. A bare
+# `[text]{.class}` is not one, so Python-Markdown emits it verbatim and the page
+# ships with markup as prose — a defect the build otherwise passes cleanly.
+LITERAL_ATTR_SPAN = re.compile(r"(?<!`)\[[^\]\[\n]+\]\{[.#][^}\n]+\}")
+
+
+def assert_no_literal_attr_spans(docs_dir: Path) -> None:
+    """Reject `[text]{.class}`, which renders as visible markup rather than a span."""
+    offences: list[str] = []
+    for page in sorted(docs_dir.rglob("*.md")):
+        for number, line in enumerate(page.read_text(encoding="utf-8").splitlines(), start=1):
+            match = LITERAL_ATTR_SPAN.search(line)
+            if match:
+                offences.append(f"{page.relative_to(docs_dir)}:{number}: {match.group(0)}")
+    if offences:
+        raise ManifestError(
+            "attribute lists cannot create a span; use <span class=\"...\"> instead:\n  "
+            + "\n  ".join(offences)
+        )
+
+
 def assert_no_symlinks(docs_dir: Path) -> None:
     """Refuse to stage a docs tree containing symbolic links.
 
@@ -207,6 +229,7 @@ def stage(source_dir: Path, work: Path, source: dict[str, str], base: dict[str, 
     manifest = load_manifest(manifest_path)
 
     assert_no_symlinks(docs_source)
+    assert_no_literal_attr_spans(docs_source)
 
     work.mkdir(parents=True)
     docs_destination = work / "docs"
