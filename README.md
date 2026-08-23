@@ -1,0 +1,94 @@
+# dmarc-reporties-docs
+
+Build and deployment for the private TrustHeader documentation site at
+<https://docs.trustheader.app>.
+
+This repository owns the **presentation**: the theme, the strict build, the validation tests, the
+Cloudflare Worker configuration and the deployment workflow. It carries no product documentation.
+
+The **content** lives in [`m7kni/dmarc-reporties`](https://github.com/m7kni/dmarc-reporties), under
+`docs/`, alongside a `docs.toml` manifest that declares the site's identity, its navigation and its
+exclusions. The source repository never learns how the site is built; this repository never authors
+what the product does.
+
+## The seam
+
+```
+m7kni/dmarc-reporties          m7kni/dmarc-reporties-docs
+├── docs/**.md   ── content ──▶ scripts/build_docs.py
+└── docs.toml    ── manifest ─▶ shared/base.toml + assets/brand.css
+                                └─▶ site/  ──▶ Cloudflare Worker (static assets)
+                                                └─▶ docs.trustheader.app (Cloudflare Access)
+```
+
+`docs.toml` may set identity, navigation, exclusions and presentational overrides. It **cannot**
+relax `strict`, the validation block, or the docs and site directories — those are stripped from any
+override before the generated configuration is written, so a content change can never turn a gate
+off. `tests/test_build_docs.py` pins that.
+
+## Build it locally
+
+```bash
+uv venv --python 3.13 .venv
+uv pip install --python .venv/bin/python "zensical==0.0.53" "tomli-w>=1.0" "pytest>=8.0"
+
+# Against a local checkout of the source repository:
+./.venv/bin/python scripts/build_docs.py --source-root ../dmarc-reporties
+
+# Or clone the source repository (needs DOCS_READ_TOKEN):
+./.venv/bin/python scripts/build_docs.py
+
+./.venv/bin/python -m pytest -q
+```
+
+The build is strict. A navigation entry pointing at a file that does not exist, a navigation entry
+pointing at a file the manifest also excluded, a broken internal link, or a dangling heading anchor
+all fail the build rather than shipping a sidebar that goes nowhere.
+
+Output lands in `site/`, which is gitignored — the deployed artifact is always rebuilt, never
+committed.
+
+## Deployment
+
+`.github/workflows/deploy.yml`, on push to `main`, on a `docs-update` repository dispatch, daily at
+06:00 UTC, and on manual dispatch. It runs on the self-hosted `runner-arm64` runner because both
+credential steps reach OpenBao over a private network path.
+
+**There is no durable credential in this repository.** No personal access token, no repository
+secret. Both credentials are minted per run against the job's GitHub OIDC token:
+
+| Step | Mechanism | Scope |
+|---|---|---|
+| Clone the source repository | GitHub App installation token from the OpenBao broker | `contents: read` on `m7kni/dmarc-reporties` alone, valid minutes |
+| Deploy the Worker | KV read from OpenBao | one path; the token it returns is scoped to one account and one zone |
+
+Both credentials are bound to this repository and to the main branch.
+
+The deploy token carries only the permissions this Worker needs.
+
+Deployment depends on the credential broker being available. That is the accepted
+trade for having no durable secret anywhere. The daily scheduled run is the backstop.
+
+## Access
+
+See [`ACCESS.md`](ACCESS.md).
+
+## Rebuilding when the content changes
+
+The source repository does not currently dispatch to this one; the daily scheduled build is what
+picks up content changes. To publish immediately after a content change, dispatch manually:
+
+```bash
+gh workflow run deploy.yml --repo m7kni/dmarc-reporties-docs
+```
+
+## Layout
+
+| Path | Owns |
+|---|---|
+| `scripts/build_docs.py` | Manifest validation, staging, generated configuration, the build |
+| `shared/base.toml` | Theme, strict mode, validation gates, Markdown extensions |
+| `assets/brand.css` | Brand palette and the status badges the content uses |
+| `docs-source.json` | Which repository the content comes from |
+| `wrangler.jsonc` | The static-assets Worker, its custom domain and its telemetry |
+| `tests/test_build_docs.py` | The build contract |

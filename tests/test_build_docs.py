@@ -1,0 +1,208 @@
+"""Contract tests for the documentation build.
+
+These cover the parts that can fail silently: a navigation entry that points at
+a page the manifest also excluded, and a manifest that tries to relax the
+validation gates this repository owns.
+"""
+
+from __future__ import annotations
+
+import sys
+import tomllib
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from scripts.build_docs import (  # noqa: E402
+    ManifestError,
+    collect_nav_paths,
+    load_manifest,
+    site_config,
+    stage,
+)
+
+SOURCE = {"name": "dmarc-reporties", "url": "https://github.com/m7kni/dmarc-reporties"}
+BRAND_CSS = Path(__file__).resolve().parents[1] / "assets/brand.css"
+
+
+def base_config() -> dict:
+    root = Path(__file__).resolve().parents[1]
+    return tomllib.loads((root / "shared/base.toml").read_text(encoding="utf-8"))
+
+
+def write_source(tmp_path: Path, manifest: str, pages: dict[str, str]) -> Path:
+    source = tmp_path / "source"
+    (source / "docs").mkdir(parents=True)
+    (source / "docs.toml").write_text(manifest, encoding="utf-8")
+    for name, body in pages.items():
+        page = source / "docs" / name
+        page.parent.mkdir(parents=True, exist_ok=True)
+        page.write_text(body, encoding="utf-8")
+    return source
+
+
+MINIMAL_MANIFEST = """
+[site]
+name = "TrustHeader documentation"
+description = "Private documentation."
+
+[[site.nav]]
+Home = "index.md"
+"""
+
+
+def test_nav_paths_are_collected_from_nested_structures():
+    nav = [{"Home": "index.md"}, {"Group": [{"One": "a/one.md"}, {"Two": "a/two.md"}]}]
+    assert collect_nav_paths(nav) == {Path("index.md"), Path("a/one.md"), Path("a/two.md")}
+
+
+@pytest.mark.parametrize(
+    "target",
+    ["../outside.md", "/absolute.md", "https://example.invalid/page/", "notes.txt"],
+)
+def test_nav_targets_outside_the_docs_tree_are_rejected(target):
+    with pytest.raises(ManifestError):
+        collect_nav_paths([{"Bad": target}])
+
+
+def test_manifest_requires_identity_and_navigation(tmp_path):
+    path = tmp_path / "docs.toml"
+    path.write_text('[site]\nname = "x"\n', encoding="utf-8")
+    with pytest.raises(ManifestError):
+        load_manifest(path)
+
+
+def test_manifest_rejects_unknown_top_level_tables(tmp_path):
+    path = tmp_path / "docs.toml"
+    path.write_text(MINIMAL_MANIFEST + '\n[deploy]\nworker = "somewhere"\n', encoding="utf-8")
+    with pytest.raises(ManifestError):
+        load_manifest(path)
+
+
+def test_a_manifest_cannot_relax_the_validation_gates(tmp_path):
+    path = tmp_path / "docs.toml"
+    path.write_text(
+        MINIMAL_MANIFEST
+        + """
+[overrides]
+strict = false
+site_name = "Overridden"
+
+[overrides.validation]
+invalid_links = false
+""",
+        encoding="utf-8",
+    )
+    generated = site_config(base_config(), load_manifest(path), SOURCE)["project"]
+    assert generated["strict"] is True
+    assert generated["validation"]["invalid_links"] is True
+    assert generated["validation"]["invalid_link_anchors"] is True
+    # A presentational override still applies.
+    assert generated["site_name"] == "Overridden"
+
+
+def test_navigation_target_removed_by_an_exclusion_fails_the_build(tmp_path):
+    source = write_source(
+        tmp_path,
+        """
+[site]
+name = "TrustHeader documentation"
+description = "Private documentation."
+exclude = ["internal/**"]
+
+[[site.nav]]
+Home = "index.md"
+
+[[site.nav]]
+Internal = "internal/notes.md"
+""",
+        {"index.md": "# Home\n", "internal/notes.md": "# Notes\n"},
+    )
+    with pytest.raises(ManifestError, match="internal/notes.md"):
+        stage(source, tmp_path / "work", SOURCE, base_config(), BRAND_CSS)
+
+
+def test_working_state_is_always_excluded_even_when_the_manifest_is_silent(tmp_path):
+    source = write_source(
+        tmp_path,
+        MINIMAL_MANIFEST,
+        {"index.md": "# Home\n", "superpowers/plan.md": "# Scratch plan\n"},
+    )
+    work = tmp_path / "work"
+    stage(source, work, SOURCE, base_config(), BRAND_CSS)
+    assert (work / "docs/index.md").is_file()
+    assert not (work / "docs/superpowers").exists()
+
+
+def test_staging_writes_a_generated_config_and_the_brand_stylesheet(tmp_path):
+    source = write_source(tmp_path, MINIMAL_MANIFEST, {"index.md": "# Home\n"})
+    work = tmp_path / "work"
+    stage(source, work, SOURCE, base_config(), BRAND_CSS)
+    generated = tomllib.loads((work / "zensical.toml").read_text(encoding="utf-8"))["project"]
+    assert generated["site_url"] == "https://docs.trustheader.app/"
+    assert generated["repo_name"] == "m7kni/dmarc-reporties"
+    assert generated["extra_css"] == ["stylesheets/brand.css"]
+    assert (work / "docs/stylesheets/brand.css").is_file()
+
+
+def test_a_source_without_a_manifest_is_rejected(tmp_path):
+    source = tmp_path / "source"
+    (source / "docs").mkdir(parents=True)
+    with pytest.raises(ManifestError, match="docs.toml"):
+        stage(source, tmp_path / "work", SOURCE, base_config(), BRAND_CSS)
+
+
+def test_mermaid_fence_survives_into_the_generated_config(tmp_path):
+    """A ```mermaid block must reach the theme as `pre.mermaid`, not a code listing.
+
+    Declaring superfences replaces the theme's default fence set, so losing this
+    entry degrades every diagram on the site silently — the build still passes.
+    """
+    path = tmp_path / "docs.toml"
+    path.write_text(MINIMAL_MANIFEST, encoding="utf-8")
+    generated = site_config(base_config(), load_manifest(path), SOURCE)["project"]
+    fences = generated["markdown_extensions"]["pymdownx"]["superfences"]["custom_fences"]
+    assert {"name": "mermaid", "class": "mermaid", "format": "pymdownx.superfences.fence_code_format"} in fences
+
+
+@pytest.mark.parametrize(
+    "pattern",
+    ["../outside/**", "/etc/**", "internal/../../secrets/**", r"..\outside\**"],
+)
+def test_exclusion_patterns_that_escape_the_docs_tree_are_rejected(tmp_path, pattern):
+    """An exclusion becomes a glob and then a delete, so it must stay inside the tree."""
+    path = tmp_path / "docs.toml"
+    # A TOML literal string, so a backslash in the pattern reaches the parser intact.
+    path.write_text(
+        MINIMAL_MANIFEST.replace(
+            'description = "Private documentation."',
+            "description = \"Private documentation.\"\nexclude = ['" + pattern + "']",
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(ManifestError, match="escapes the docs tree"):
+        load_manifest(path)
+
+
+def test_a_symbolic_link_in_the_docs_tree_fails_the_build(tmp_path):
+    """A link would publish content from outside docs/, or loop the copy."""
+    source = write_source(tmp_path, MINIMAL_MANIFEST, {"index.md": "# Home\n"})
+    outside = tmp_path / "outside.md"
+    outside.write_text("# Not for publication\n", encoding="utf-8")
+    (source / "docs" / "leak.md").symlink_to(outside)
+    with pytest.raises(ManifestError, match="symbolic link"):
+        stage(source, tmp_path / "work", SOURCE, base_config(), BRAND_CSS)
+
+
+@pytest.mark.parametrize("table", ["assets", "overrides"])
+def test_a_scalar_where_a_table_is_expected_is_rejected(tmp_path, table):
+    """A string here would surface as an AttributeError instead of a clear error."""
+    path = tmp_path / "docs.toml"
+    path.write_text(
+        f'{table} = "not-a-table"\n' + MINIMAL_MANIFEST,
+        encoding="utf-8",
+    )
+    with pytest.raises(ManifestError, match=rf"\[{table}\] must be a table"):
+        load_manifest(path)

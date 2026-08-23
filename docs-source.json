@@ -1,0 +1,7 @@
+{
+  "source": {
+    "name": "dmarc-reporties",
+    "url": "https://github.com/m7kni/dmarc-reporties",
+    "local_dir": "dmarc-reporties"
+  }
+}

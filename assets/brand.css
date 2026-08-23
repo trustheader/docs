@@ -1,0 +1,65 @@
+/* TrustHeader documentation brand.
+   Jade is the product accent: #00764d light, #3eaf86 dark. Both values are
+   AA-verified against their own backgrounds in the product design system;
+   do not lighten them to improve contrast on a tint. */
+
+:root {
+  --md-primary-fg-color: #00764d;
+  --md-primary-fg-color--light: #0b8f60;
+  --md-primary-fg-color--dark: #00623a;
+  --md-accent-fg-color: #0b8f60;
+}
+
+[data-md-color-scheme="slate"] {
+  --md-primary-fg-color: #0b8f60;
+  --md-accent-fg-color: #3eaf86;
+}
+
+.md-header__title {
+  font-weight: 650;
+}
+
+/* Status wording appears throughout these pages: a surface is implemented,
+   planned, or disabled by default. Give the three a consistent shape so a
+   reader can scan a page for them. */
+.status-implemented,
+.status-planned,
+.status-disabled {
+  border-radius: 0.2rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  padding: 0.08rem 0.36rem;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.status-implemented {
+  background: #d6f0e4;
+  color: #00512f;
+}
+
+.status-planned {
+  background: #e6e2f6;
+  color: #4a2f7a;
+}
+
+.status-disabled {
+  background: #eceef2;
+  color: #40485c;
+}
+
+[data-md-color-scheme="slate"] .status-implemented {
+  background: #10402c;
+  color: #8fe0bd;
+}
+
+[data-md-color-scheme="slate"] .status-planned {
+  background: #2f2551;
+  color: #c3b3ec;
+}
+
+[data-md-color-scheme="slate"] .status-disabled {
+  background: #2a2f3b;
+  color: #b3bccd;
+}

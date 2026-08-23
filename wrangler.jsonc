@@ -1,0 +1,38 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "dmarc-reporties-docs",
+  "compatibility_date": "2026-08-23",
+  // The documentation site is private. It must never be reachable at a
+  // workers.dev subdomain or a preview URL, because a Cloudflare Access
+  // policy scoped to the custom hostname enforces nothing on either.
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    {
+      "pattern": "docs.trustheader.app",
+      "custom_domain": true
+    }
+  ],
+  // Static assets only. There is no Worker script: the site is generated
+  // HTML, so there is no request-handling code to review or to get wrong.
+  "assets": {
+    "directory": "./site",
+    "not_found_handling": "404-page"
+  },
+  // Logs and traces are separate switches. "enabled" alone would ship this
+  // Worker with tracing silently off.
+  "observability": {
+    "logs": {
+      "enabled": true,
+      "destinations": ["grafana-logs"],
+      "head_sampling_rate": 1,
+      "persist": false
+    },
+    "traces": {
+      "enabled": true,
+      "destinations": ["grafana-traces"],
+      "head_sampling_rate": 1,
+      "persist": false
+    }
+  }
+}

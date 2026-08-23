@@ -1,0 +1,18 @@
+[project]
+name = "dmarc-reporties-docs"
+version = "0.1.0"
+description = "Private documentation site for TrustHeader, built from the dmarc-reporties source repository"
+requires-python = ">=3.13"
+dependencies = [
+  "zensical==0.0.53",
+  "tomli-w>=1.0",
+]
+
+[dependency-groups]
+dev = ["pytest>=8.0"]
+
+[tool.setuptools]
+py-modules = []
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

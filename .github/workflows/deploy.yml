@@ -1,0 +1,92 @@
+name: Build and deploy documentation
+
+on:
+  push:
+    branches: [main]
+  repository_dispatch:
+    types: [docs-update]
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: docs-build-deploy
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-deploy:
+    runs-on: runner-arm64
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Checkout site tooling
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
+
+      - name: Set up Python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install build dependencies
+        run: python -m pip install . --group dev
+
+      - name: Validate the build contract
+        run: python -m pytest -q
+
+      # Reads the one private source repository and nothing else. Minted for
+      # this run from the OpenBao broker; no durable GitHub credential exists
+      # in this repository.
+      - name: Mint source repository read token
+        id: source-token
+        uses: rknightion/.github/.github/actions/broker-token@1e0f45bfdc28163f4e3ae99a7d497638ac6d9223 # v1.7.0
+        with:
+          permission-set: trustheader-docs-read
+          role: trustheader-docs-read
+          join-tailnet: "false"
+          resolve-via: broker.internal.invalid
+
+      - name: Build documentation
+        env:
+          DOCS_READ_TOKEN: ${{ steps.source-token.outputs.token }}
+        run: python scripts/build_docs.py
+
+      # The build is strict, so a broken link or a dangling anchor has already
+      # failed by here. This proves the artifact the deploy will actually upload.
+      - name: Verify expected output
+        run: |
+          test -f site/index.html
+          test -f site/sitemap.xml
+          test -s site/index.html
+
+      - name: Set up Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "22"
+
+      - name: Validate the Worker configuration
+        run: npx --yes wrangler@4 deploy --dry-run
+
+      # Exports CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID as masked
+      # environment variables. The role is pinned to this repository on main;
+      # its policy grants exactly one KV path.
+      - name: Read deploy credential from OpenBao
+        uses: rknightion/.github/.github/actions/bao-secret@06d6727487515cd6628e01696af6f886f1421e04
+        with:
+          role: trustheader-docs
+          path: deploy/docs
+          join-tailnet: "false"
+          resolve-via: broker.internal.invalid
+
+      - name: Deploy to Cloudflare Workers
+        uses: cloudflare/wrangler-action@ebbaa1584979971c8614a24965b4405ff95890e0 # v4
+        with:
+          apiToken: ${{ env.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ env.CLOUDFLARE_ACCOUNT_ID }}
