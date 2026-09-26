@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "dmarc-reporties-docs",
+  "name": "prd-trustheader-docs",
   "compatibility_date": "2026-08-23",
   // The documentation site is private. It must never be reachable at a
   // workers.dev subdomain or a preview URL, because a Cloudflare Access
