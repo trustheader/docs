@@ -4,3 +4,6 @@ __pycache__/
 .pytest_cache/
 build-work/
 site/
+
+# loop-pi (pi-subagents writes .pi/subagents/)
+.pi/
