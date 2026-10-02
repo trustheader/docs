@@ -1,6 +1,38 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "The m7kni Renovate leg runs on stock defaults, which automerge nothing, so the policy lives here. Every update merges through GitHub auto-merge once the `main` ruleset's required `ci-success` check is green, and the merge deploys.",
   "extends": [
-    "config:recommended"
+    "helpers:pinGitHubActionDigests"
+  ],
+  "automerge": true,
+  "automergeType": "pr",
+  "platformAutomerge": true,
+  "minimumReleaseAge": "6 hours",
+  "minimumReleaseAgeBehaviour": "timestamp-optional",
+  "internalChecksFilter": "strict",
+  "internalChecksAsSuccess": true,
+  "lockFileMaintenance": {
+    "enabled": true,
+    "automerge": true,
+    "schedule": [
+      "before 6am on monday"
+    ]
+  },
+  "vulnerabilityAlerts": {
+    "automerge": true,
+    "minimumReleaseAge": null
+  },
+  "osvVulnerabilityAlerts": true,
+  "packageRules": [
+    {
+      "description": "Zensical releases several times a week: one weekly pull request, still automerged on green.",
+      "matchPackageNames": [
+        "zensical"
+      ],
+      "groupName": "zensical",
+      "schedule": [
+        "before 6am on monday"
+      ]
+    }
   ]
 }

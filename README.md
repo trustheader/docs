@@ -30,7 +30,7 @@ off. `tests/test_build_docs.py` pins that.
 
 ```bash
 uv venv --python 3.13 .venv
-uv pip install --python .venv/bin/python "zensical==0.0.53" "tomli-w>=1.0" "pytest>=8.0"
+uv pip install --python .venv/bin/python "zensical==0.0.67" "tomli-w>=1.0" "pytest>=8.0"
 
 # Against a local checkout of the source repository:
 ./.venv/bin/python scripts/build_docs.py --source-root ../dmarc-reporties

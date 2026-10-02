@@ -1,0 +1,75 @@
+name: CI
+
+# Validation gate for pull requests (chiefly Renovate). It runs the deploy's
+# build script, strict mode included, without minting a source token or
+# deploying. The source repository is private, so the build runs against a
+# minimal fixture source; the build of the real content still runs on every
+# deploy.
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: runner-arm64
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install build dependencies
+        run: python -m pip install . --group dev
+
+      - name: Validate the build contract
+        run: python -m pytest -q
+
+      - name: Build the site from a fixture source
+        run: |
+          src="$RUNNER_TEMP/fixture-source"
+          mkdir -p "$src/docs"
+          printf '[site]\nname = "Fixture documentation"\ndescription = "CI fixture."\n\n[[site.nav]]\nHome = "index.md"\n' > "$src/docs.toml"
+          printf '# Fixture\n\nA page so the strict build has something to render.\n' > "$src/docs/index.md"
+          python scripts/build_docs.py --source-root "$src"
+          test -s site/index.html
+
+      # The runner image has no Node.
+      - name: Set up Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "24"
+
+      - name: Validate the Worker configuration
+        run: npx --yes wrangler@4 deploy --dry-run
+
+  # Single aggregate check the ruleset requires. Anything but success fails it:
+  # a skipped job is neither a failure nor a cancellation, and must not merge.
+  ci-success:
+    needs: [build]
+    if: always()
+    runs-on: runner-arm64
+    steps:
+      - name: Verify all jobs passed
+        run: |
+          if [ "${{ needs.build.result }}" != "success" ]; then
+            echo "build did not succeed: ${{ needs.build.result }}"
+            exit 1
+          fi
+          echo "CI passed."
