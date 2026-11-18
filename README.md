@@ -54,6 +54,13 @@ committed.
 06:00 UTC, and on manual dispatch. It runs on the self-hosted `runner-arm64` runner because both
 credential steps reach OpenBao over a private network path.
 
+The scheduled run builds and validates the site, then skips the Wrangler deploy when the complete
+rendered asset tree, Worker configuration and Wrangler toolchain match a verified publication.
+Cloudflare must still be serving that exact Worker version at 100%, with matching Worker settings,
+the configured custom domain and alternate URLs disabled. Missing evidence or an API failure runs
+the full deployment. Main pushes, manual runs and documentation dispatches always deploy after
+passing validation.
+
 **There is no durable credential in this repository.** No personal access token, no repository
 secret. Both credentials are minted per run against the job's GitHub OIDC token:
 

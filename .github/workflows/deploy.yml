@@ -74,7 +74,27 @@ jobs:
           node-version: "26"
 
       - name: Validate the Worker configuration
-        run: npx --yes wrangler@4 deploy --dry-run
+        env:
+          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/docs-wrangler-dry-run.jsonl
+        run: npx --yes wrangler@4 deploy --config wrangler.jsonc --dry-run
+
+      - name: Fingerprint verified assets and configuration
+        id: fingerprint
+        continue-on-error: true
+        env:
+          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/docs-wrangler-dry-run.jsonl
+        run: NODE_VERSION="$(node --version)" python scripts/publication.py fingerprint
+
+      # A receipt is only an optimization hint. It does not supply any assets
+      # or configuration and cannot skip a run without Cloudflare read-back.
+      - name: Restore prior publication receipt
+        if: github.event_name == 'schedule' && steps.fingerprint.outputs.fingerprint != ''
+        continue-on-error: true
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ${{ runner.temp }}/docs-publication.json
+          key: docs-publication-v1-${{ steps.fingerprint.outputs.fingerprint }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: docs-publication-v1-${{ steps.fingerprint.outputs.fingerprint }}-
 
       # Exports CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID as masked
       # environment variables. The role is pinned to this repository on main;
@@ -87,8 +107,42 @@ jobs:
           join-tailnet: "false"
           resolve-via: broker.internal.invalid
 
+      - name: Check the active Worker deployment on schedule
+        id: publication
+        if: github.event_name == 'schedule' && steps.fingerprint.outputs.fingerprint != ''
+        continue-on-error: true
+        env:
+          FINGERPRINT: ${{ steps.fingerprint.outputs.fingerprint }}
+          PUBLICATION_RECEIPT: ${{ runner.temp }}/docs-publication.json
+        run: python scripts/publication.py check
+
       - name: Deploy to Cloudflare Workers
+        if: steps.publication.outputs.skip != 'true'
+        id: deploy
         uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4
+        env:
+          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/docs-wrangler-deploy.jsonl
         with:
+          command: deploy --config wrangler.jsonc --message docs-publication-v1-${{ steps.fingerprint.outputs.fingerprint }}
+          wranglerVersion: ${{ steps.fingerprint.outputs.wrangler }}
           apiToken: ${{ env.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ env.CLOUDFLARE_ACCOUNT_ID }}
+
+      - name: Verify the published version and record its configuration
+        id: receipt
+        if: steps.deploy.outcome == 'success' && steps.fingerprint.outputs.fingerprint != ''
+        continue-on-error: true
+        env:
+          FINGERPRINT: ${{ steps.fingerprint.outputs.fingerprint }}
+          PUBLICATION_RECEIPT: ${{ runner.temp }}/docs-publication.json
+          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/docs-wrangler-deploy.jsonl
+          WRANGLER_VERSION: ${{ steps.fingerprint.outputs.wrangler }}
+        run: python scripts/publication.py record
+
+      - name: Save verified publication receipt
+        if: steps.receipt.outputs.recorded == 'true'
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ${{ runner.temp }}/docs-publication.json
+          key: docs-publication-v1-${{ steps.fingerprint.outputs.fingerprint }}-${{ github.run_id }}-${{ github.run_attempt }}

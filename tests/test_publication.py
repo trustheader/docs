@@ -1,0 +1,193 @@
+"""Scheduled publication requires matching artifacts and live Worker state."""
+
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from scripts.publication import fingerprint, matches, snapshot
+from scripts import publication
+
+
+@pytest.fixture
+def tree(tmp_path):
+    site = tmp_path / 'site'
+    site.mkdir()
+    (site / 'index.html').write_text('original')
+    config = tmp_path / 'wrangler.jsonc'
+    config.write_text('{"assets":{"directory":"./site"}}')
+    return site, config
+
+
+def test_fingerprint_includes_assets_paths_config_and_toolchain(tree):
+    site, config = tree
+    original = fingerprint(site, config, '4.100.0', 'v26.0.0')
+    assert fingerprint(site, config, '4.100.0', 'v26.0.0') == original
+    assert fingerprint(site, config, '4.101.0', 'v26.0.0') != original
+    assert fingerprint(site, config, '4.100.0', 'v26.1.0') != original
+    (site / 'index.html').rename(site / 'other.html')
+    assert fingerprint(site, config, '4.100.0', 'v26.0.0') != original
+    (site / 'other.html').rename(site / 'index.html')
+    (site / '_headers').write_text('/*\n  X-Test: enabled\n')
+    assert fingerprint(site, config, '4.100.0', 'v26.0.0') != original
+    (site / '_headers').unlink()
+    (site / 'index.html').write_text('new content')
+    assert fingerprint(site, config, '4.100.0', 'v26.0.0') != original
+    (site / 'index.html').write_text('original')
+    config.write_text('{"workers_dev":false}')
+    assert fingerprint(site, config, '4.100.0', 'v26.0.0') != original
+
+
+def test_symlink_cannot_be_used_as_skip_proof(tree):
+    site, config = tree
+    (site / 'link').symlink_to(config)
+    with pytest.raises(ValueError):
+        fingerprint(site, config, '4.100.0', 'v26.0.0')
+
+
+ACCOUNT = 'a' * 32
+VERSION = 'ecff4ddc-3f2a-4aac-80c4-3b289d8b18b8'
+DEPLOYMENT = '4450807f-740e-4ea6-bca2-1b323a66cb44'
+WORKER = 'fixture-docs'
+DIGEST = 'b' * 64
+PREFIX = f'accounts/{ACCOUNT}/workers/scripts/{WORKER}'
+DOMAINS = f'accounts/{ACCOUNT}/workers/domains?service={WORKER}'
+SOURCE_PREFIX = f'zones/{"c" * 32}/workers/routes'
+CONFIG = {
+    'compatibility_date': '2026-01-01',
+    'observability': {'enabled': True},
+    'routes': [{'pattern': 'docs.example.invalid'}],
+}
+
+
+@pytest.fixture
+def api():
+    return {
+        PREFIX + '/deployments': {'deployments': [{
+            'id': DEPLOYMENT,
+            'annotations': {'workers/message': 'docs-publication-v1-' + DIGEST},
+            'versions': [{'version_id': VERSION, 'percentage': 100}],
+        }]},
+        PREFIX + '/script-settings': {'observability': {'enabled': True}},
+        PREFIX + '/settings': {'compatibility_date': '2026-01-01'},
+        PREFIX + '/subdomain': {'enabled': False, 'previews_enabled': False},
+        DOMAINS: [{'service': WORKER, 'hostname': 'docs.example.invalid', 'zone_id': 'c' * 32}],
+        SOURCE_PREFIX: [],
+    }
+
+
+def write_receipt(tmp_path, api):
+    receipt = tmp_path / 'receipt.json'
+    receipt.write_text(json.dumps(snapshot(api.__getitem__, ACCOUNT, WORKER, DIGEST, CONFIG)))
+    return receipt
+
+
+def test_same_snapshot_is_required_for_skip(tmp_path, api):
+    receipt = write_receipt(tmp_path, api)
+    assert matches(receipt, api.__getitem__, ACCOUNT, WORKER, DIGEST, CONFIG)
+    assert not matches(receipt, api.__getitem__, ACCOUNT, WORKER, 'd' * 64, CONFIG)
+
+
+@pytest.mark.parametrize('path, value', [
+    ('/settings', {'compatibility_date': '2026-02-01'}),
+    ('/script-settings', {'observability': {'enabled': False}}),
+    ('/subdomain', {'enabled': False, 'previews_enabled': True}),
+    (DOMAINS, []),
+    (SOURCE_PREFIX, [{'id': 'new-route', 'script': WORKER, 'pattern': 'other.example.invalid/*'}]),
+    ('/deployments', {'deployments': []}),
+])
+def test_drift_runs_full_deploy(tmp_path, api, path, value):
+    receipt = write_receipt(tmp_path, api)
+    api[PREFIX + path if path.startswith('/') else path] = value
+    assert not matches(receipt, api.__getitem__, ACCOUNT, WORKER, DIGEST, CONFIG)
+
+
+def test_missing_corrupt_and_api_unavailable_are_full_deploys(tmp_path, api):
+    receipt = tmp_path / 'missing.json'
+    assert not matches(receipt, api.__getitem__, ACCOUNT, WORKER, DIGEST, CONFIG)
+    receipt.write_text('{')
+    assert not matches(receipt, api.__getitem__, ACCOUNT, WORKER, DIGEST, CONFIG)
+    receipt = write_receipt(tmp_path, api)
+
+    def unavailable(_):
+        raise TimeoutError
+
+    assert not matches(receipt, unavailable, ACCOUNT, WORKER, DIGEST, CONFIG)
+
+
+def test_split_or_changed_deployment_is_not_proof(tmp_path, api):
+    receipt = write_receipt(tmp_path, api)
+    deployment = api[PREFIX + '/deployments']['deployments'][0]
+    deployment['versions'][0]['percentage'] = 99
+    assert not matches(receipt, api.__getitem__, ACCOUNT, WORKER, DIGEST, CONFIG)
+    deployment['versions'][0]['percentage'] = 100
+    deployment['id'] = VERSION
+    assert not matches(receipt, api.__getitem__, ACCOUNT, WORKER, DIGEST, CONFIG)
+
+
+def test_deployment_change_during_snapshot_is_uncertain(tmp_path, api):
+    receipt = write_receipt(tmp_path, api)
+    requests = 0
+
+    def race(path):
+        nonlocal requests
+        if path == PREFIX + '/deployments':
+            requests += 1
+            if requests == 2:
+                return {'deployments': []}
+        return api[path]
+
+    assert not matches(receipt, race, ACCOUNT, WORKER, DIGEST, CONFIG)
+
+
+def test_unsuccessful_settings_update_cannot_establish_a_receipt(api):
+    api[PREFIX + '/script-settings'] = {'observability': {'enabled': False}}
+    with pytest.raises(ValueError, match='differ from the checked configuration'):
+        snapshot(api.__getitem__, ACCOUNT, WORKER, DIGEST, CONFIG)
+
+
+def test_only_the_version_just_deployed_can_be_recorded(tmp_path, api, monkeypatch):
+    config = {
+        **CONFIG,
+        'name': WORKER,
+        'workers_dev': False,
+        'preview_urls': False,
+        'assets': {'directory': './site'},
+        'routes': [{**CONFIG['routes'][0], 'custom_domain': True}],
+    }
+    (tmp_path / 'wrangler.jsonc').write_text('// Fixture\n' + json.dumps(config))
+    output = tmp_path / 'step-output'
+    receipt = tmp_path / 'receipt.json'
+    wrangler_output = tmp_path / 'wrangler.jsonl'
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(publication, 'read_cloudflare', api.__getitem__)
+    monkeypatch.setattr(sys, 'argv', ['publication.py', 'record'])
+    for name, value in {
+        'CLOUDFLARE_ACCOUNT_ID': ACCOUNT,
+        'FINGERPRINT': DIGEST,
+        'GITHUB_OUTPUT': str(output),
+        'PUBLICATION_RECEIPT': str(receipt),
+        'WRANGLER_OUTPUT_FILE_PATH': str(wrangler_output),
+        'WRANGLER_VERSION': '4.100.0',
+    }.items():
+        monkeypatch.setenv(name, value)
+
+    def wrangler_result(version):
+        records = [
+            {'type': 'wrangler-session', 'version': 1, 'wrangler_version': '4.100.0'},
+            {'type': 'deploy', 'version': 1, 'worker_name': WORKER, 'version_id': version},
+        ]
+        wrangler_output.write_text('\n'.join(map(json.dumps, records)))
+
+    wrangler_result(DEPLOYMENT)
+    publication.main()
+    assert not receipt.exists()
+    wrangler_result(VERSION)
+    publication.main()
+    assert output.read_text() == 'recorded=true\n'
+    monkeypatch.setattr(sys, 'argv', ['publication.py', 'check'])
+    publication.main()
+    assert output.read_text() == 'recorded=true\nskip=true\n'
