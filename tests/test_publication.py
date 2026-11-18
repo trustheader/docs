@@ -2,7 +2,9 @@
 
 import json
 import sys
+from io import StringIO
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -85,6 +87,29 @@ def write_receipt(tmp_path, api):
     return receipt
 
 
+def cloudflare_envelopes(monkeypatch, lookup):
+    def open_response(query, timeout):
+        assert timeout == 4
+        path = query.full_url.removeprefix('https://api.cloudflare.com/client/v4/')
+        return StringIO(json.dumps(lookup(path)))
+
+    monkeypatch.setenv('CLOUDFLARE_API_TOKEN', 'fixture-token')
+    monkeypatch.setattr(publication.request, 'build_opener', lambda *_: SimpleNamespace(open=open_response))
+
+
+@pytest.mark.parametrize('path, envelope', [
+    (DOMAINS, {'success': False, 'errors': None, 'result': []}),
+    (DOMAINS, {'success': True, 'result': []}),
+    (DOMAINS, {'success': True, 'errors': [{'code': 1000}], 'result': []}),
+    (DOMAINS, {'success': True, 'errors': None, 'result': {}}),
+    (PREFIX + '/settings', {'success': True, 'errors': None, 'result': {}}),
+])
+def test_uncertain_provider_envelopes_still_fail_closed(monkeypatch, path, envelope):
+    cloudflare_envelopes(monkeypatch, lambda _: envelope)
+    with pytest.raises(ValueError, match='successful result'):
+        publication.read_cloudflare(path)
+
+
 def test_same_snapshot_is_required_for_skip(tmp_path, api):
     receipt = write_receipt(tmp_path, api)
     assert matches(receipt, api.__getitem__, ACCOUNT, WORKER, DIGEST, CONFIG)
@@ -163,7 +188,11 @@ def test_only_the_version_just_deployed_can_be_recorded(tmp_path, api, monkeypat
     receipt = tmp_path / 'receipt.json'
     wrangler_output = tmp_path / 'wrangler.jsonl'
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(publication, 'read_cloudflare', api.__getitem__)
+    cloudflare_envelopes(monkeypatch, lambda path: {
+        'success': True,
+        'errors': None if path == DOMAINS else [],
+        'result': api[path],
+    })
     monkeypatch.setattr(sys, 'argv', ['publication.py', 'record'])
     for name, value in {
         'CLOUDFLARE_ACCOUNT_ID': ACCOUNT,

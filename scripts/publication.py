@@ -57,7 +57,15 @@ def read_cloudflare(path):
     )
     with request.build_opener(SameOriginRequests()).open(query, timeout=4) as response:
         envelope = json.load(response)
-    if envelope.get('success') is not True or envelope.get('errors') != []:
+    errors = envelope.get('errors')
+    # Cloudflare returns null errors for a successful custom-domain list.
+    empty_domain_errors = (
+        path.partition('?')[0].endswith('/workers/domains')
+        and 'errors' in envelope
+        and errors is None
+        and isinstance(envelope.get('result'), list)
+    )
+    if envelope.get('success') is not True or (errors != [] and not empty_domain_errors):
         raise ValueError('Cloudflare did not return a successful result')
     return envelope['result']
 
