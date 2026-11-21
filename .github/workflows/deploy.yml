@@ -48,7 +48,7 @@ jobs:
       # in this repository.
       - name: Mint source repository read token
         id: source-token
-        uses: rknightion/.github/.github/actions/broker-token@a2399dd9935cb45b1a1d7840ff8a99cf586c5dfe # v1.30.28
+        uses: rknightion/.github/.github/actions/broker-token@9428b04f600bf6a50a3152ee9414085856911460 # v1.30.29
         with:
           permission-set: trustheader-docs-read
           role: trustheader-docs-read
