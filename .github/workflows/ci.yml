@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: runner-arm64
+    runs-on: runner-x64
     timeout-minutes: 20
     steps:
       - name: Checkout
@@ -64,7 +64,7 @@ jobs:
   ci-success:
     needs: [build]
     if: always()
-    runs-on: runner-arm64
+    runs-on: runner-x64-small
     steps:
       - name: Verify all jobs passed
         run: |
