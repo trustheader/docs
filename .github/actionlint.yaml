@@ -1,7 +1,5 @@
 self-hosted-runner:
   labels:
-    # The deploy job runs where it can reach the credential broker.
-    - runner-arm64
     # Self-hosted runner labels.
     - runner-x64
     # The small pool, for metadata checks and ci-success.
