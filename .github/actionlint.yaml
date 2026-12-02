@@ -2,5 +2,6 @@ self-hosted-runner:
   labels:
     # Self-hosted runner labels.
     - runner-x64
+    - runner-x64-medium
     # The small pool, for metadata checks and ci-success.
     - runner-x64-small
