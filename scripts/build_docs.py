@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Build the private TrustHeader documentation site from the source repository.
 
 The source repository owns docs/ and a docs.toml manifest declaring site
@@ -124,7 +123,9 @@ def deep_merge(base: dict[str, Any], over: dict[str, Any]) -> dict[str, Any]:
     return result
 
 
-def site_config(base: dict[str, Any], manifest: dict[str, Any], source: dict[str, str]) -> dict[str, Any]:
+def site_config(
+    base: dict[str, Any], manifest: dict[str, Any], source: dict[str, str]
+) -> dict[str, Any]:
     """Compose the generated Zensical config from site defaults and source identity."""
     site = manifest["site"]
     derived: dict[str, Any] = {
@@ -190,7 +191,7 @@ def assert_no_literal_attr_spans(docs_dir: Path) -> None:
                 offences.append(f"{page.relative_to(docs_dir)}:{number}: {match.group(0)}")
     if offences:
         raise ManifestError(
-            "attribute lists cannot create a span; use <span class=\"...\"> instead:\n  "
+            'attribute lists cannot create a span; use <span class="..."> instead:\n  '
             + "\n  ".join(offences)
         )
 
@@ -220,12 +221,16 @@ def remove_excluded_docs(docs_dir: Path, patterns: list[str]) -> None:
                 target.unlink()
 
 
-def stage(source_dir: Path, work: Path, source: dict[str, str], base: dict[str, Any], stylesheet: Path) -> None:
+def stage(
+    source_dir: Path, work: Path, source: dict[str, str], base: dict[str, Any], stylesheet: Path
+) -> None:
     """Create a disposable docs-only tree and its generated configuration."""
     manifest_path = source_dir / "docs.toml"
     docs_source = source_dir / "docs"
     if not manifest_path.is_file() or not docs_source.is_dir():
-        raise ManifestError(f"{source['name']}: expected docs.toml and docs/ at the repository root")
+        raise ManifestError(
+            f"{source['name']}: expected docs.toml and docs/ at the repository root"
+        )
     manifest = load_manifest(manifest_path)
 
     assert_no_symlinks(docs_source)
@@ -245,9 +250,7 @@ def stage(source_dir: Path, work: Path, source: dict[str, str], base: dict[str, 
         if not (docs_destination / nav_path).is_file()
     )
     if missing:
-        raise ManifestError(
-            "navigation targets are missing or excluded: " + ", ".join(missing)
-        )
+        raise ManifestError("navigation targets are missing or excluded: " + ", ".join(missing))
 
     styles = docs_destination / "stylesheets"
     styles.mkdir(parents=True, exist_ok=True)
@@ -277,7 +280,13 @@ def build(args: argparse.Namespace) -> None:
         source_dir = clone_source(source, work / "source", os.environ.get("DOCS_READ_TOKEN"))
 
     staged = work / "staged"
-    stage(source_dir, staged, source, tomllib.loads((root / "shared/base.toml").read_text(encoding="utf-8")), root / "assets/brand.css")
+    stage(
+        source_dir,
+        staged,
+        source,
+        tomllib.loads((root / "shared/base.toml").read_text(encoding="utf-8")),
+        root / "assets/brand.css",
+    )
     run([sys.executable, "-m", "zensical", "build", "--clean", "-f", "zensical.toml"], cwd=staged)
     shutil.copytree(staged / "site", output)
 
@@ -298,7 +307,13 @@ def parse_args() -> argparse.Namespace:
 def main() -> int:
     try:
         build(parse_args())
-    except (ManifestError, OSError, subprocess.CalledProcessError, KeyError, json.JSONDecodeError) as exc:
+    except (
+        ManifestError,
+        OSError,
+        subprocess.CalledProcessError,
+        KeyError,
+        json.JSONDecodeError,
+    ) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
     return 0

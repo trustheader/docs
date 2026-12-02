@@ -30,18 +30,17 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
-        with:
-          python-version: "3.15"
-          cache: pip
-          cache-dependency-path: pyproject.toml
+      - name: Set up just
+        uses: rknightion/.github/.github/actions/setup-just@440714d22c55aebb264577a04842755656a76574 # v1.40.1
 
-      - name: Install build dependencies
-        run: python -m pip install . --group dev
+      - name: Set up uv
+        uses: rknightion/.github/.github/actions/setup-uv@bd1afed34c6e9f33f4d91b4ec90ba1ebbe6bc5b0 # v1.42.0
+
+      - name: Install locked dependencies
+        run: uv sync --locked
 
       - name: Validate the build contract
-        run: python -m pytest -q
+        run: just test
 
       # Reads the one private source repository and nothing else. Minted for
       # this run from the OpenBao broker; no durable GitHub credential exists
@@ -57,7 +56,7 @@ jobs:
       - name: Build documentation
         env:
           DOCS_READ_TOKEN: ${{ steps.source-token.outputs.token }}
-        run: python scripts/build_docs.py
+        run: uv run --locked python scripts/build_docs.py
 
       # The build is strict, so a broken link or a dangling anchor has already
       # failed by here. This proves the artifact the deploy will actually upload.
@@ -82,7 +81,7 @@ jobs:
         continue-on-error: true
         env:
           WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/docs-wrangler-dry-run.jsonl
-        run: NODE_VERSION="$(node --version)" python scripts/publication.py fingerprint
+        run: NODE_VERSION="$(node --version)" uv run --locked python scripts/publication.py fingerprint
 
       # A receipt is only an optimization hint. It does not supply any assets
       # or configuration and cannot skip a run without Cloudflare read-back.
@@ -112,7 +111,7 @@ jobs:
         env:
           FINGERPRINT: ${{ steps.fingerprint.outputs.fingerprint }}
           PUBLICATION_RECEIPT: ${{ runner.temp }}/docs-publication.json
-        run: python scripts/publication.py check
+        run: uv run --locked python scripts/publication.py check
 
       - name: Deploy to Cloudflare Workers
         if: steps.publication.outputs.skip != 'true'
@@ -135,7 +134,7 @@ jobs:
           PUBLICATION_RECEIPT: ${{ runner.temp }}/docs-publication.json
           WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/docs-wrangler-deploy.jsonl
           WRANGLER_VERSION: ${{ steps.fingerprint.outputs.wrangler }}
-        run: python scripts/publication.py record
+        run: uv run --locked python scripts/publication.py record
 
       - name: Save verified publication receipt
         if: steps.receipt.outputs.recorded == 'true'

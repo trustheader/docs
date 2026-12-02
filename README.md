@@ -29,17 +29,19 @@ off. `tests/test_build_docs.py` pins that.
 ## Build it locally
 
 ```bash
-uv venv --python 3.15 .venv
-uv pip install --python .venv/bin/python "zensical==0.0.67" "tomli-w>=1.0" "pytest>=8.0"
+uv sync --locked
+just check
 
 # Against a local checkout of the source repository:
-./.venv/bin/python scripts/build_docs.py --source-root ../dmarc-reporties
+uv run --locked python scripts/build_docs.py --source-root ../dmarc-reporties
 
 # Or clone the source repository (needs DOCS_READ_TOKEN):
-./.venv/bin/python scripts/build_docs.py
-
-./.venv/bin/python -m pytest -q
+uv run --locked python scripts/build_docs.py
 ```
+
+uv uses Python 3.15 and the checked-in lockfile. `just check` checks formatting, lints,
+type-checks and runs the tests. `just fmt` applies formatting. `just cloud-fixture` runs the
+strict build against a synthetic local source without a source token.
 
 The build is strict. A navigation entry pointing at a file that does not exist, a navigation entry
 pointing at a file the manifest also excluded, a broken internal link, or a dangling heading anchor

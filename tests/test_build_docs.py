@@ -15,7 +15,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from scripts.build_docs import (  # noqa: E402
+from scripts.build_docs import (
     ManifestError,
     collect_nav_paths,
     load_manifest,
@@ -164,7 +164,11 @@ def test_mermaid_fence_survives_into_the_generated_config(tmp_path):
     path.write_text(MINIMAL_MANIFEST, encoding="utf-8")
     generated = site_config(base_config(), load_manifest(path), SOURCE)["project"]
     fences = generated["markdown_extensions"]["pymdownx"]["superfences"]["custom_fences"]
-    assert {"name": "mermaid", "class": "mermaid", "format": "pymdownx.superfences.fence_code_format"} in fences
+    assert {
+        "name": "mermaid",
+        "class": "mermaid",
+        "format": "pymdownx.superfences.fence_code_format",
+    } in fences
 
 
 @pytest.mark.parametrize(
@@ -178,7 +182,7 @@ def test_exclusion_patterns_that_escape_the_docs_tree_are_rejected(tmp_path, pat
     path.write_text(
         MINIMAL_MANIFEST.replace(
             'description = "Private documentation."',
-            "description = \"Private documentation.\"\nexclude = ['" + pattern + "']",
+            'description = "Private documentation."\nexclude = [\'' + pattern + "']",
         ),
         encoding="utf-8",
     )
@@ -224,7 +228,9 @@ def test_an_attribute_list_on_a_real_element_is_allowed(tmp_path):
     source = write_source(
         tmp_path,
         MINIMAL_MANIFEST,
-        {"index.md": "# Home\n\nA `code`{.x} span, a table {.y}, and <span class=\"z\">HTML</span>.\n"},
+        {
+            "index.md": '# Home\n\nA `code`{.x} span, a table {.y}, and <span class="z">HTML</span>.\n'
+        },
     )
     stage(source, tmp_path / "work", SOURCE, base_config(), BRAND_CSS)
     assert (tmp_path / "work/docs/index.md").is_file()

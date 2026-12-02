@@ -9,10 +9,20 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["pytest>=8.0"]
+dev = [
+  "pytest>=8.0",
+  "ruff==0.17.6",
+  "ty==1.0.0",
+]
 
-[tool.setuptools]
-py-modules = []
+[tool.uv]
+package = false
+
+[tool.ruff]
+extend = ".github/python/ruff.toml"
+
+[tool.ty.analysis]
+respect-type-ignore-comments = false
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
