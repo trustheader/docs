@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Private documentation site for TrustHeader, built from the dmarc-reporties source repository"
 requires-python = ">=3.15"
 dependencies = [
-  "zensical==0.1.4",
+  "zensical==0.1.5",
   "tomli-w>=1.0",
 ]
 
