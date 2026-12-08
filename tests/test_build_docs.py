@@ -7,6 +7,7 @@ validation gates this repository owns.
 
 from __future__ import annotations
 
+import subprocess
 import sys
 import tomllib
 from pathlib import Path
@@ -234,3 +235,57 @@ def test_an_attribute_list_on_a_real_element_is_allowed(tmp_path):
     )
     stage(source, tmp_path / "work", SOURCE, base_config(), BRAND_CSS)
     assert (tmp_path / "work/docs/index.md").is_file()
+
+
+@pytest.mark.parametrize(
+    ("target", "diagnostic"),
+    [
+        ("guide/usage.md#usage", None),
+        ("guide/missing.md", "page does not exist"),
+        ("guide/usage.md#missing", "anchor does not exist"),
+    ],
+)
+def test_staged_build_checks_internal_links(
+    tmp_path: Path, target: str, diagnostic: str | None
+) -> None:
+    """Strict link and anchor checks run in Zensical even if a manifest tries to turn them off."""
+    source = write_source(
+        tmp_path,
+        """
+[site]
+name = "TrustHeader documentation"
+description = "Private documentation."
+
+[[site.nav]]
+Home = "index.md"
+
+[[site.nav]]
+Usage = "guide/usage.md"
+
+[overrides]
+strict = false
+validation = false
+""",
+        {
+            "index.md": f"# Fixture\n\n[Usage]({target})\n",
+            "guide/usage.md": "# Usage\n\nDetails.\n",
+        },
+    )
+    staged = tmp_path / "staged"
+    stage(source, staged, SOURCE, base_config(), BRAND_CSS)
+
+    result = subprocess.run(
+        [sys.executable, "-m", "zensical", "build", "--clean", "-f", "zensical.toml"],
+        cwd=staged,
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    output = result.stdout + result.stderr
+    if diagnostic is None:
+        assert result.returncode == 0, output
+        assert (staged / "site/guide/usage/index.html").is_file()
+    else:
+        assert result.returncode == 1, output
+        assert diagnostic in output, output

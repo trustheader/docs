@@ -7,3 +7,7 @@ site/
 
 # loop-pi (pi-subagents writes .pi/subagents/)
 .pi/
+
+# machine-local agent work
+codex/
+docs/superpowers/

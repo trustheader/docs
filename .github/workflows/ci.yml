@@ -37,11 +37,10 @@ jobs:
       - name: Install locked dependencies
         run: uv sync --locked
 
-      - name: Check Python tooling and build contract
+      # Keep the fixture build in just check, not deploy.yml's just test run:
+      # cloud-fixture rewrites site/ in the checkout.
+      - name: Check Python tooling, build contract and strict fixture build
         run: just check
-
-      - name: Build the site from a fixture source
-        run: just cloud-fixture
 
       # The runner image has no Node.
       - name: Set up Node.js
@@ -52,18 +51,35 @@ jobs:
       - name: Validate the Worker configuration
         run: npx --yes wrangler@4 deploy --dry-run
 
+  actionlint:
+    permissions:
+      contents: read
+    uses: rknightion/.github/.github/workflows/actionlint.yml@811bf676f938740426a100c26e336238387dfb0d # v1.47.0
+    with:
+      runs-on: runner-x64-small
+      harden: false
+
   # Single aggregate check the ruleset requires. Anything but success fails it:
   # a skipped job is neither a failure nor a cancellation, and must not merge.
   ci-success:
-    needs: [build]
+    needs: [build, actionlint]
     if: always()
     runs-on: runner-x64-small
     timeout-minutes: 5
+    permissions: {}
     steps:
       - name: Verify all jobs passed
+        env:
+          BUILD_RESULT: ${{ needs.build.result }}
+          ACTIONLINT_RESULT: ${{ needs.actionlint.result }}
         run: |
-          if [ "${{ needs.build.result }}" != "success" ]; then
-            echo "build did not succeed: ${{ needs.build.result }}"
+          echo "build: ${BUILD_RESULT}, actionlint: ${ACTIONLINT_RESULT}"
+          if [ "${BUILD_RESULT}" != "success" ]; then
+            echo "build did not succeed: ${BUILD_RESULT}"
+            exit 1
+          fi
+          if [ "${ACTIONLINT_RESULT}" != "success" ]; then
+            echo "actionlint did not succeed: ${ACTIONLINT_RESULT}"
             exit 1
           fi
           echo "CI passed."
