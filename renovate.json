@@ -7,8 +7,6 @@
   "automerge": true,
   "automergeType": "pr",
   "platformAutomerge": true,
-  "minimumReleaseAge": "6 hours",
-  "minimumReleaseAgeBehaviour": "timestamp-optional",
   "internalChecksFilter": "strict",
   "internalChecksAsSuccess": true,
   "lockFileMaintenance": {
