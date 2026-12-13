@@ -53,8 +53,8 @@ committed.
 ## Deployment
 
 `.github/workflows/deploy.yml`, on push to `main`, on a `docs-update` repository dispatch, daily at
-06:00 UTC, and on manual dispatch. It runs on the self-hosted `runner-arm64` runner because both
-credential steps reach OpenBao over a private network path.
+06:00 UTC, and on manual dispatch. It runs on the self-hosted `runner-x64-medium` runner pool,
+minting both credentials per run from the OpenBao broker.
 
 The scheduled run builds and validates the site, then skips the Wrangler deploy when the complete
 rendered asset tree, Worker configuration and Wrangler toolchain match a verified publication.
@@ -84,8 +84,9 @@ See [`ACCESS.md`](ACCESS.md).
 
 ## Rebuilding when the content changes
 
-The source repository does not currently dispatch to this one; the daily scheduled build is what
-picks up content changes. To publish immediately after a content change, dispatch manually:
+The source repository dispatches `docs-update` to this repository via
+`.github/workflows/trigger-docs-sync.yml` whenever `docs/**` or `docs.toml` changes on `main`, and
+the daily scheduled build acts as a backstop. To publish manually at any time:
 
 ```bash
 gh workflow run deploy.yml --repo m7kni/dmarc-reporties-docs

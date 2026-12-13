@@ -2,7 +2,8 @@
 
 import json
 import sys
-from io import StringIO
+from email.message import Message
+from io import BytesIO, StringIO
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -239,3 +240,65 @@ def test_only_the_version_just_deployed_can_be_recorded(tmp_path, api, monkeypat
     monkeypatch.setattr(sys, "argv", ["publication.py", "check"])
     publication.main()
     assert output.read_text() == "recorded=true\nskip=true\n"
+
+
+def test_record_warning_reports_sanitised_stage_and_http_status(tmp_path, monkeypatch, capsys):
+    config = {
+        **CONFIG,
+        "name": WORKER,
+        "workers_dev": False,
+        "preview_urls": False,
+        "assets": {"directory": "./site"},
+        "routes": [{**ROUTE, "custom_domain": True}],
+    }
+    (tmp_path / "wrangler.jsonc").write_text("// Fixture\n" + json.dumps(config))
+    output = tmp_path / "step-output"
+    receipt = tmp_path / "receipt.json"
+    wrangler_output = tmp_path / "wrangler.jsonl"
+    wrangler_output.write_text(
+        "\n".join(
+            [
+                json.dumps(
+                    {"type": "wrangler-session", "version": 1, "wrangler_version": "4.100.0"}
+                ),
+                json.dumps(
+                    {
+                        "type": "deploy",
+                        "version": 1,
+                        "worker_name": WORKER,
+                        "version_id": VERSION,
+                    }
+                ),
+            ]
+        )
+    )
+    monkeypatch.chdir(tmp_path)
+    secret_token = "super-secret-cf-token-value"
+    monkeypatch.setenv("CLOUDFLARE_API_TOKEN", secret_token)
+    for name, value in {
+        "CLOUDFLARE_ACCOUNT_ID": ACCOUNT,
+        "FINGERPRINT": DIGEST,
+        "GITHUB_OUTPUT": str(output),
+        "PUBLICATION_RECEIPT": str(receipt),
+        "WRANGLER_OUTPUT_FILE_PATH": str(wrangler_output),
+        "WRANGLER_VERSION": "4.100.0",
+    }.items():
+        monkeypatch.setenv(name, value)
+
+    def fail_http(query, timeout):
+        raise publication.urlerror.HTTPError(
+            query.full_url, 403, "Forbidden", hdrs=Message(), fp=BytesIO(b"secret payload")
+        )
+
+    monkeypatch.setattr(
+        publication.request, "build_opener", lambda *_: SimpleNamespace(open=fail_http)
+    )
+    monkeypatch.setattr(sys, "argv", ["publication.py", "record"])
+    publication.main()
+    captured = capsys.readouterr().out
+    assert "stage=cloudflare-deployments" in captured
+    assert "http_status=403" in captured
+    assert ACCOUNT not in captured
+    assert secret_token not in captured
+    assert "secret payload" not in captured
+    assert not receipt.exists()

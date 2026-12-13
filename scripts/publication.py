@@ -10,6 +10,7 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import NamedTemporaryFile
+from urllib import error as urlerror
 from urllib import request
 
 CONFIG = Path("wrangler.jsonc")
@@ -57,13 +58,52 @@ class SameOriginRequests(request.HTTPRedirectHandler):
         return None
 
 
+class PublicationDiagnosticError(ValueError):
+    """Sanitised stage and HTTP status for publication verification warnings."""
+
+    def __init__(self, message, *, stage, http_status=None):
+        super().__init__(message)
+        self.stage = stage
+        self.http_status = http_status
+
+
+def cloudflare_stage(path):
+    base = path.partition("?")[0]
+    if base.endswith("/deployments"):
+        return "cloudflare-deployments"
+    if base.endswith("/script-settings"):
+        return "cloudflare-script-settings"
+    if base.endswith("/settings"):
+        return "cloudflare-settings"
+    if base.endswith("/subdomain"):
+        return "cloudflare-subdomain"
+    if base.endswith("/workers/domains"):
+        return "cloudflare-domains"
+    if base.endswith("/workers/routes"):
+        return "cloudflare-routes"
+    return "cloudflare-api"
+
+
 def read_cloudflare(path):
+    stage = cloudflare_stage(path)
     query = request.Request(
         f"https://api.cloudflare.com/client/v4/{path}",
         headers={"Authorization": "Bearer " + os.environ["CLOUDFLARE_API_TOKEN"]},
     )
-    with request.build_opener(SameOriginRequests()).open(query, timeout=4) as response:
-        envelope = json.load(response)
+    try:
+        with request.build_opener(SameOriginRequests()).open(query, timeout=4) as response:
+            envelope = json.load(response)
+    except urlerror.HTTPError as err:
+        raise PublicationDiagnosticError(
+            f"Cloudflare API returned HTTP {err.code}",
+            stage=stage,
+            http_status=err.code,
+        ) from None
+    except OSError:
+        raise PublicationDiagnosticError(
+            "Cloudflare API request failed",
+            stage=stage,
+        ) from None
     errors = envelope.get("errors")
     # Cloudflare returns null errors for a successful custom-domain list.
     empty_domain_errors = (
@@ -73,7 +113,10 @@ def read_cloudflare(path):
         and isinstance(envelope.get("result"), list)
     )
     if envelope.get("success") is not True or (errors != [] and not empty_domain_errors):
-        raise ValueError("Cloudflare did not return a successful result")
+        raise PublicationDiagnosticError(
+            "Cloudflare did not return a successful result",
+            stage=f"{stage}-envelope",
+        )
     return envelope["result"]
 
 
@@ -201,25 +244,31 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=["fingerprint", "check", "record"])
     args = parser.parse_args()
+    stage = args.mode
     try:
         if args.mode == "fingerprint":
+            stage = "wrangler-session"
             session = output_record(
                 Path(os.environ["WRANGLER_OUTPUT_FILE_PATH"]), "wrangler-session"
             )
             version = session["wrangler_version"]
             if not SEMVER.fullmatch(version):
                 raise ValueError("Unexpected Wrangler release")
+            stage = "fingerprint"
             value = fingerprint(Path("site"), CONFIG, version, os.environ["NODE_VERSION"])
             emit("wrangler", version)
             emit("fingerprint", value)
             return
 
+        stage = "environment"
         account = os.environ["CLOUDFLARE_ACCOUNT_ID"]
         value = os.environ["FINGERPRINT"]
         receipt = Path(os.environ["PUBLICATION_RECEIPT"])
+        stage = "target-config"
         config = target()
         worker = config["name"]
         if args.mode == "check":
+            stage = "receipt-match"
             if matches(receipt, read_cloudflare, account, worker, value, config):
                 print(
                     "The exact asset tree and configuration are serving on the verified Worker deployment."
@@ -230,25 +279,35 @@ def main():
             return
 
         output_path = Path(os.environ["WRANGLER_OUTPUT_FILE_PATH"])
+        stage = "wrangler-session"
         if (
             output_record(output_path, "wrangler-session")["wrangler_version"]
             != os.environ["WRANGLER_VERSION"]
         ):
             raise ValueError("The running Wrangler version differs from the validated version")
+        stage = "wrangler-deploy-record"
         deployment = output_record(output_path, "deploy")
         if deployment["worker_name"] != worker:
             raise ValueError("Wrangler deployed an unexpected Worker")
+        stage = "provider-snapshot"
         state = snapshot(read_cloudflare, account, worker, value, config)
+        stage = "version-verification"
         if state["version_id"] != deployment["version_id"]:
             raise ValueError("The version just published is no longer active")
+        stage = "write-receipt"
         with NamedTemporaryFile(mode="w", dir=receipt.parent, delete_on_close=False) as output:
             print(json.dumps(state), file=output)
             output.close()
             Path(output.name).replace(receipt)
         emit("recorded", "true")
-    except (*READ_ERRORS, StopIteration):
+    except (*READ_ERRORS, StopIteration) as err:
+        failed_stage = err.stage if isinstance(err, PublicationDiagnosticError) else stage
+        http_status = err.http_status if isinstance(err, PublicationDiagnosticError) else None
+        status_note = f", http_status={http_status}" if http_status is not None else ""
         print(
-            f"::warning::Unable to prove publication state during {args.mode}. A full deploy is required for the next applicable run."
+            f"::warning::Unable to prove publication state during {args.mode}"
+            f" (stage={failed_stage}{status_note})."
+            " A full deploy is required for the next applicable run."
         )
 
 
