@@ -31,10 +31,10 @@ jobs:
           persist-credentials: false
 
       - name: Set up just
-        uses: rknightion/.github/.github/actions/setup-just@6df4ef367477cfa9b13a1a181c76237a71ec0c42 # v1.50.0
+        uses: rknightion/.github/.github/actions/setup-just@53760ecd3433ecc0b62a6fb88bb7eaf23635897c # v1.50.1
 
       - name: Set up uv
-        uses: rknightion/.github/.github/actions/setup-uv@6df4ef367477cfa9b13a1a181c76237a71ec0c42 # v1.50.0
+        uses: rknightion/.github/.github/actions/setup-uv@53760ecd3433ecc0b62a6fb88bb7eaf23635897c # v1.50.1
 
       - name: Install locked dependencies
         run: uv sync --locked
@@ -47,7 +47,7 @@ jobs:
       # in this repository.
       - name: Mint source repository read token
         id: source-token
-        uses: rknightion/.github/.github/actions/broker-token@6df4ef367477cfa9b13a1a181c76237a71ec0c42 # v1.50.0
+        uses: rknightion/.github/.github/actions/broker-token@53760ecd3433ecc0b62a6fb88bb7eaf23635897c # v1.50.1
         with:
           permission-set: trustheader-docs-read
           role: trustheader-docs-read
