@@ -146,6 +146,11 @@ def test_staging_writes_a_generated_config_and_the_brand_stylesheet(tmp_path):
     assert generated["repo_name"] == "m7kni/dmarc-reporties"
     assert generated["extra_css"] == ["stylesheets/brand.css"]
     assert (work / "docs/stylesheets/brand.css").is_file()
+    fonts = work / "docs/fonts"
+    for subset in ("latin", "latin-ext", "vietnamese"):
+        assert (fonts / f"space-grotesk-{subset}.woff2").read_bytes().startswith(b"wOF2")
+    licence = (fonts / "space-grotesk-LICENCE.txt").read_text(encoding="utf-8")
+    assert "SIL OPEN FONT LICENSE" in licence
 
 
 def test_a_source_without_a_manifest_is_rejected(tmp_path):
