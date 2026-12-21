@@ -29,10 +29,10 @@ jobs:
           persist-credentials: false
 
       - name: Set up just
-        uses: rknightion/.github/.github/actions/setup-just@83276a5af512f579d91664ba17762c4d8cfe1319 # v1.52.3
+        uses: rknightion/.github/.github/actions/setup-just@463f1ee55cb1cdbcdf7886999a6187634ded6312 # v1.53.0
 
       - name: Set up uv
-        uses: rknightion/.github/.github/actions/setup-uv@83276a5af512f579d91664ba17762c4d8cfe1319 # v1.52.3
+        uses: rknightion/.github/.github/actions/setup-uv@463f1ee55cb1cdbcdf7886999a6187634ded6312 # v1.53.0
 
       - name: Install locked dependencies
         run: uv sync --locked
@@ -54,7 +54,7 @@ jobs:
   actionlint:
     permissions:
       contents: read
-    uses: rknightion/.github/.github/workflows/actionlint.yml@83276a5af512f579d91664ba17762c4d8cfe1319 # v1.52.3
+    uses: rknightion/.github/.github/workflows/actionlint.yml@463f1ee55cb1cdbcdf7886999a6187634ded6312 # v1.53.0
     with:
       runs-on: runner-x64-small
       harden: false
