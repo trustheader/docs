@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+
+{#
+  Page pills: under the title, the page's kind, its reader, a design record's
+  status, then its topic tags, which the theme would otherwise list at the foot
+  of the page. The fields come from front matter and an unknown value renders
+  nothing. Self-contained (markup and style), copied from the m7kni.io docs hub with
+  this site's colours. The theme's content partial is rendered with `tags` emptied and the
+  row is spliced in after the h1, so nothing of upstream is duplicated here.
+  MiniJinja: the bare { set } below is what super() sees.
+#}
+{% block content %}
+  {% set meta = page.meta if page and page.meta else {} %}
+  {% set kinds = {"guide": "Guide", "explanation": "Explanation", "reference": "Reference", "design": "Design record"} %}
+  {% set readers = {"operator": "For operators", "user": "For users", "integrator": "For integrators", "contributor": "For contributors"} %}
+  {% set statuses = {"proposed": "Proposed", "approved": "Approved", "built": "Built", "superseded": "Superseded"} %}
+  {% set kind = kinds[meta.kind] if meta.kind in kinds else "" %}
+  {% set reader = readers[meta.reader] if meta.reader in readers else "" %}
+  {% set status = statuses[meta.design_status] if meta.kind == "design" and meta.design_status in statuses else "" %}
+  {% set topics = [] if meta.hide and "tags" in meta.hide else (tags or []) %}
+  {% set pills %}
+    {% if kind or reader or status or topics %}
+      <ul class="page-pills" aria-label="About this page">
+        {% if kind %}<li><span class="page-pill" data-kind="{{ meta.kind }}"><span class="md-visually-hidden">Kind: </span>{{ kind }}</span></li>{% endif %}
+        {% if reader %}<li><span class="page-pill page-pill-reader">{{ reader }}</span></li>{% endif %}
+        {% if status %}<li><span class="page-pill page-pill-status"><span class="md-visually-hidden">Status: </span>{{ status }}</span></li>{% endif %}
+        {% for tag in topics %}
+          <li>
+            {%- if tag.url %}<a class="page-pill page-pill-topic" href="{{ tag.url | url }}"><span class="md-visually-hidden">Topic: </span>{{ tag.name }}</a>
+            {%- else %}<span class="page-pill page-pill-topic"><span class="md-visually-hidden">Topic: </span>{{ tag.name }}</span>
+            {%- endif -%}
+          </li>
+        {% endfor %}
+      </ul>
+      <style>
+        .md-typeset h1:has(+ .page-pills) { margin-bottom: .6rem; }
+        .md-typeset .page-pills:not([hidden]) { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0 0 1.4rem; padding: 0; list-style: none; }
+        .md-typeset .page-pills:not([hidden]) > li { display: flex; margin: 0; }
+        .md-typeset .page-pills .page-pill { --pill: var(--md-default-fg-color--light); display: inline-block; padding: .15rem .6rem; border: 1px solid var(--pill); border-radius: 999px; color: var(--pill); font-size: .64rem; font-weight: 700; line-height: 1.6; }
+        .md-typeset .page-pills [data-kind] { background: color-mix(in srgb, var(--pill) 12%, transparent); }
+        .md-typeset .page-pills [data-kind="guide"] { --pill: var(--md-primary-fg-color); }
+        .md-typeset .page-pills [data-kind="explanation"] { --pill: #4a2f7a; }
+        .md-typeset .page-pills [data-kind="reference"] { --pill: #155a9c; }
+        .md-typeset .page-pills [data-kind="design"] { --pill: #8a4500; }
+        [data-md-color-scheme="slate"] .md-typeset .page-pills [data-kind="explanation"] { --pill: #c3b3ec; }
+        [data-md-color-scheme="slate"] .md-typeset .page-pills [data-kind="reference"] { --pill: #93c7ff; }
+        [data-md-color-scheme="slate"] .md-typeset .page-pills [data-kind="design"] { --pill: #ffc46b; }
+        .md-typeset .page-pills .page-pill-reader,
+        .md-typeset .page-pills .page-pill-status { --pill: var(--md-default-fg-color); background: var(--md-default-fg-color--lightest); border-color: transparent; }
+        .md-typeset .page-pills .page-pill-status { border-color: var(--md-default-fg-color--light); }
+        .md-typeset .page-pills .page-pill-topic { border-color: var(--md-default-fg-color--lightest); font-weight: 400; }
+        .md-typeset .page-pills a.page-pill-topic:is(:hover, :focus-visible) { border-color: var(--md-accent-fg-color); color: var(--md-accent-fg-color); }
+      </style>
+    {% endif %}
+  {% endset %}
+  {% set tags = [] %}
+  {{ super() | replace("</h1>", "</h1>" ~ pills) }}
+{% endblock %}

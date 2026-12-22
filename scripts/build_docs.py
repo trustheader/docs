@@ -256,6 +256,8 @@ def stage(
     styles.mkdir(parents=True, exist_ok=True)
     shutil.copy2(stylesheet, styles / "brand.css")
     shutil.copytree(stylesheet.parent / "fonts", docs_destination / "fonts", dirs_exist_ok=True)
+    # Beside docs/, not inside it, so the templates are never published.
+    shutil.copytree(Path(__file__).resolve().parents[1] / "shared/overrides", work / "overrides")
     generated = site_config(base, manifest, source)
     (work / "zensical.toml").write_text(tomli_w.dumps(generated), encoding="utf-8")
 
