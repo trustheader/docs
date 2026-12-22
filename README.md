@@ -71,6 +71,7 @@ OIDC token.
 | `scripts/build_docs.py` | Manifest validation, staging, generated configuration, the build |
 | `scripts/publication.py` | The check that lets a scheduled run skip an unchanged deploy |
 | `shared/base.toml` | Theme, strict mode, validation gates, Markdown extensions |
+| `shared/overrides/main.html` | The pills under each page title, from `kind`, `reader`, `design_status` and `tags` front matter |
 | `assets/brand.css` | Brand palette and the status badges the content uses |
 | `docs-source.json` | Which repository the content comes from |
 | `wrangler.jsonc` | The static-assets Worker, its custom domain and its telemetry |

@@ -12,6 +12,8 @@ copyright = "TrustHeader documentation"
 
 [project.theme]
 language = "en"
+# Templates this site overrides, staged from shared/overrides.
+custom_dir = "overrides"
 variant = "modern"
 font = false
 features = [
@@ -60,6 +62,9 @@ invalid_link_anchors = true
 
 [project.plugins.sitemap]
 changefreq = "weekly"
+
+# Topic pills link to a tag index when the content has one.
+[project.plugins.tags]
 
 [project.markdown_extensions.admonition]
 [project.markdown_extensions.attr_list]
