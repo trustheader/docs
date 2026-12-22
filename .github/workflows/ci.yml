@@ -1,15 +1,13 @@
 name: CI
 
-# Validation gate for pull requests (chiefly Renovate). It runs the deploy's
-# build script, strict mode included, without minting a source token or
-# deploying. The source repository is private, so the build runs against a
-# minimal fixture source; the build of the real content still runs on every
-# deploy.
+# Validation gate for pull requests. It runs the deploy's build script, strict
+# mode included, against a small synthetic source. It holds no secret and no
+# OIDC token, so a fork gets the same result as a branch. The build of the real
+# content runs on every deploy.
 
 on:
   pull_request:
     branches: [main]
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -20,11 +18,11 @@ concurrency:
 
 jobs:
   build:
-    runs-on: runner-x64-medium
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -42,7 +40,6 @@ jobs:
       - name: Check Python tooling, build contract and strict fixture build
         run: just check
 
-      # The runner image has no Node.
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -55,31 +52,34 @@ jobs:
     permissions:
       contents: read
     uses: rknightion/.github/.github/workflows/actionlint.yml@5b30492761809aa9e6392295241874e1daa6dea8 # v1.54.2
-    with:
-      runs-on: runner-x64-small
-      harden: false
 
-  # Single aggregate check the ruleset requires. Anything but success fails it:
-  # a skipped job is neither a failure nor a cancellation, and must not merge.
+  # Fails the pull request on any finding (enforce).
+  zizmor:
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    uses: rknightion/.github/.github/workflows/zizmor.yml@5b30492761809aa9e6392295241874e1daa6dea8 # v1.54.2
+    with:
+      enforce: true
+
+  # The one required check. Anything but success fails it: a skipped job is
+  # neither a failure nor a cancellation, and must not merge.
   ci-success:
-    needs: [build, actionlint]
+    name: ci-success
+    needs: [build, actionlint, zizmor]
     if: always()
-    runs-on: runner-x64-small
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
     steps:
-      - name: Verify all jobs passed
+      - name: Require every job to succeed
         env:
           BUILD_RESULT: ${{ needs.build.result }}
           ACTIONLINT_RESULT: ${{ needs.actionlint.result }}
+          ZIZMOR_RESULT: ${{ needs.zizmor.result }}
         run: |
-          echo "build: ${BUILD_RESULT}, actionlint: ${ACTIONLINT_RESULT}"
-          if [ "${BUILD_RESULT}" != "success" ]; then
-            echo "build did not succeed: ${BUILD_RESULT}"
-            exit 1
-          fi
-          if [ "${ACTIONLINT_RESULT}" != "success" ]; then
-            echo "actionlint did not succeed: ${ACTIONLINT_RESULT}"
-            exit 1
-          fi
-          echo "CI passed."
+          echo "build: ${BUILD_RESULT}, actionlint: ${ACTIONLINT_RESULT}, zizmor: ${ZIZMOR_RESULT}"
+          test "${BUILD_RESULT}" = success
+          test "${ACTIONLINT_RESULT}" = success
+          test "${ZIZMOR_RESULT}" = success

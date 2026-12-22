@@ -16,13 +16,17 @@ concurrency:
 permissions:
   contents: read
 
+# Two jobs, because each credential step joins the maintainer's private network
+# and a runner can do that once. It also keeps the deploy credential away from
+# the build. Both jobs run on main only: a manual run can be aimed at any ref.
 jobs:
-  build-deploy:
-    runs-on: runner-x64-medium
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
       contents: read
-      id-token: write
+      id-token: write # exchanged for a short-lived source read token
 
     steps:
       - name: Checkout site tooling
@@ -42,16 +46,18 @@ jobs:
       - name: Validate the build contract
         run: just test
 
-      # Reads the one private source repository and nothing else. Minted for
-      # this run from the OpenBao broker; no durable GitHub credential exists
-      # in this repository.
+      # Reads the source repository and nothing else. Minted for this run, so no
+      # durable GitHub credential exists here. The source is private for now:
+      # once it is public, remove this step, the token below and the id-token
+      # permission of this job.
       - name: Mint source repository read token
         id: source-token
         uses: rknightion/.github/.github/actions/broker-token@5b30492761809aa9e6392295241874e1daa6dea8 # v1.54.2
         with:
           permission-set: trustheader-docs-read
           role: trustheader-docs-read
-          join-tailnet: "false"
+          tailscale-client-id: ${{ secrets.TS_WIF_CLIENT_ID }}
+          tailscale-audience: ${{ secrets.TS_WIF_AUDIENCE }}
 
       - name: Build documentation
         env:
@@ -66,10 +72,48 @@ jobs:
           test -f site/sitemap.xml
           test -s site/index.html
 
+      # Hidden files are included so that the deployed tree is the built tree.
+      - name: Hand the built site to the deploy job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site
+          path: site/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  deploy:
+    needs: [build]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write # exchanged for the deploy credential
+
+    steps:
+      - name: Checkout site tooling
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up uv
+        uses: rknightion/.github/.github/actions/setup-uv@5b30492761809aa9e6392295241874e1daa6dea8 # v1.54.2
+
+      - name: Install locked dependencies
+        run: uv sync --locked
+
+      - name: Fetch the built site
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site
+          path: site
+
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "26"
+          package-manager-cache: false
 
       - name: Validate the Worker configuration
         env:
@@ -95,14 +139,15 @@ jobs:
           restore-keys: docs-publication-v1-${{ steps.fingerprint.outputs.fingerprint }}-
 
       # Exports CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID as masked
-      # environment variables. The role is pinned to this repository on main;
-      # its policy grants exactly one KV path.
-      - name: Read deploy credential from OpenBao
+      # environment variables. The role accepts this repository on main only and
+      # can read one path.
+      - name: Read the deploy credential
         uses: rknightion/.github/.github/actions/bao-secret@5b30492761809aa9e6392295241874e1daa6dea8 # v1.54.2
         with:
           role: trustheader-docs
-          path: deploy/docs
-          join-tailnet: "false"
+          path: ${{ vars.DEPLOY_SECRET_PATH }}
+          tailscale-client-id: ${{ secrets.TS_WIF_CLIENT_ID }}
+          tailscale-audience: ${{ secrets.TS_WIF_AUDIENCE }}
 
       - name: Check the active Worker deployment on schedule
         id: publication
