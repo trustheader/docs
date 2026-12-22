@@ -1,0 +1,10 @@
+{
+  "files": {
+    ".github/privacy/identifier-patterns.txt": "85cadcfb81ec1dae95543723e6d6eed80fcbd0a4eed4ce2f9ec32acecd42971f",
+    ".github/privacy/sweep": "d4959d1b52bb479d7008afbda1f95f2c494c7f128e91b52d67c04a1b27839341"
+  },
+  "ref": "main",
+  "schema": 1,
+  "sha": "d75405aa42e37c230d141308c58d7b1feb97f96e",
+  "source": "rknightion/.github"
+}
