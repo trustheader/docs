@@ -31,10 +31,10 @@ jobs:
           persist-credentials: false
 
       - name: Set up just
-        uses: rknightion/.github/.github/actions/setup-just@463f1ee55cb1cdbcdf7886999a6187634ded6312 # v1.53.0
+        uses: rknightion/.github/.github/actions/setup-just@372c8826a51ed14dd372725bb7fbe61ccb594250 # v1.54.0
 
       - name: Set up uv
-        uses: rknightion/.github/.github/actions/setup-uv@463f1ee55cb1cdbcdf7886999a6187634ded6312 # v1.53.0
+        uses: rknightion/.github/.github/actions/setup-uv@372c8826a51ed14dd372725bb7fbe61ccb594250 # v1.54.0
 
       - name: Install locked dependencies
         run: uv sync --locked
@@ -47,7 +47,7 @@ jobs:
       # in this repository.
       - name: Mint source repository read token
         id: source-token
-        uses: rknightion/.github/.github/actions/broker-token@463f1ee55cb1cdbcdf7886999a6187634ded6312 # v1.53.0
+        uses: rknightion/.github/.github/actions/broker-token@372c8826a51ed14dd372725bb7fbe61ccb594250 # v1.54.0
         with:
           permission-set: trustheader-docs-read
           role: trustheader-docs-read
@@ -98,7 +98,7 @@ jobs:
       # environment variables. The role is pinned to this repository on main;
       # its policy grants exactly one KV path.
       - name: Read deploy credential from OpenBao
-        uses: rknightion/.github/.github/actions/bao-secret@463f1ee55cb1cdbcdf7886999a6187634ded6312 # v1.53.0
+        uses: rknightion/.github/.github/actions/bao-secret@372c8826a51ed14dd372725bb7fbe61ccb594250 # v1.54.0
         with:
           role: trustheader-docs
           path: deploy/docs
