@@ -1,7 +1,7 @@
 [project]
-name = "dmarc-reporties-docs"
+name = "trustheader-docs"
 version = "0.1.0"
-description = "Private documentation site for TrustHeader, built from the dmarc-reporties source repository"
+description = "Documentation site for TrustHeader, built from the trustheader/trustheader repository"
 requires-python = ">=3.15"
 dependencies = [
   "zensical==0.1.7",

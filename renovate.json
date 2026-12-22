@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "The m7kni Renovate leg runs on stock defaults, which automerge nothing, so the policy lives here. Every update merges through GitHub auto-merge once the `main` ruleset's required `ci-success` check is green, and the merge deploys.",
+  "description": "Every update merges through GitHub auto-merge once the `ci-success` check that the `main` ruleset requires is green, and the merge deploys.",
   "extends": [
     "helpers:pinGitHubActionDigests"
   ],

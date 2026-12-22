@@ -1,4 +1,4 @@
-"""Build the private TrustHeader documentation site from the source repository.
+"""Build the TrustHeader documentation site from the source repository.
 
 The source repository owns docs/ and a docs.toml manifest declaring site
 identity, navigation and exclusions. This repository owns everything else:
@@ -133,7 +133,7 @@ def site_config(
         "site_description": site["description"],
         "site_author": site.get("author", "Rob Knight"),
         "site_url": SITE_URL,
-        "repo_name": f"m7kni/{source['name']}",
+        "repo_name": f"trustheader/{source['name']}",
         "repo_url": source["url"],
         "edit_uri": "edit/main/docs/",
         "nav": site["nav"],
@@ -155,7 +155,7 @@ def run(command: list[str], *, cwd: Path, env: dict[str, str] | None = None) -> 
 
 
 def clone_source(source: dict[str, str], destination: Path, token: str | None) -> Path:
-    """Clone the private source repository without putting the token in the URL or argv."""
+    """Clone the source repository without putting the token in the URL or argv."""
     destination.parent.mkdir(parents=True, exist_ok=True)
     env = os.environ.copy()
     if token:

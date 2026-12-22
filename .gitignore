@@ -5,7 +5,7 @@ __pycache__/
 build-work/
 site/
 
-# loop-pi (pi-subagents writes .pi/subagents/)
+# local agent state
 .pi/
 
 # machine-local agent work

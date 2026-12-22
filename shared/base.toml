@@ -8,7 +8,7 @@
 docs_dir = "docs"
 site_dir = "site"
 strict = true
-copyright = "Private TrustHeader documentation"
+copyright = "TrustHeader documentation"
 
 [project.theme]
 language = "en"

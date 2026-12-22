@@ -1,7 +1,7 @@
 {
   "source": {
-    "name": "dmarc-reporties",
-    "url": "https://github.com/m7kni/dmarc-reporties",
-    "local_dir": "dmarc-reporties"
+    "name": "trustheader",
+    "url": "https://github.com/trustheader/trustheader",
+    "local_dir": "trustheader"
   }
 }

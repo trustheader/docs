@@ -24,7 +24,7 @@ from scripts.build_docs import (
     stage,
 )
 
-SOURCE = {"name": "dmarc-reporties", "url": "https://github.com/m7kni/dmarc-reporties"}
+SOURCE = {"name": "trustheader", "url": "https://github.com/trustheader/trustheader"}
 BRAND_CSS = Path(__file__).resolve().parents[1] / "assets/brand.css"
 
 
@@ -47,7 +47,7 @@ def write_source(tmp_path: Path, manifest: str, pages: dict[str, str]) -> Path:
 MINIMAL_MANIFEST = """
 [site]
 name = "TrustHeader documentation"
-description = "Private documentation."
+description = "Example documentation."
 
 [[site.nav]]
 Home = "index.md"
@@ -110,7 +110,7 @@ def test_navigation_target_removed_by_an_exclusion_fails_the_build(tmp_path):
         """
 [site]
 name = "TrustHeader documentation"
-description = "Private documentation."
+description = "Example documentation."
 exclude = ["internal/**"]
 
 [[site.nav]]
@@ -143,7 +143,7 @@ def test_staging_writes_a_generated_config_and_the_brand_stylesheet(tmp_path):
     stage(source, work, SOURCE, base_config(), BRAND_CSS)
     generated = tomllib.loads((work / "zensical.toml").read_text(encoding="utf-8"))["project"]
     assert generated["site_url"] == "https://docs.trustheader.app/"
-    assert generated["repo_name"] == "m7kni/dmarc-reporties"
+    assert generated["repo_name"] == "trustheader/trustheader"
     assert generated["extra_css"] == ["stylesheets/brand.css"]
     assert (work / "docs/stylesheets/brand.css").is_file()
     fonts = work / "docs/fonts"
@@ -187,8 +187,8 @@ def test_exclusion_patterns_that_escape_the_docs_tree_are_rejected(tmp_path, pat
     # A TOML literal string, so a backslash in the pattern reaches the parser intact.
     path.write_text(
         MINIMAL_MANIFEST.replace(
-            'description = "Private documentation."',
-            'description = "Private documentation."\nexclude = [\'' + pattern + "']",
+            'description = "Example documentation."',
+            'description = "Example documentation."\nexclude = [\'' + pattern + "']",
         ),
         encoding="utf-8",
     )
@@ -259,7 +259,7 @@ def test_staged_build_checks_internal_links(
         """
 [site]
 name = "TrustHeader documentation"
-description = "Private documentation."
+description = "Example documentation."
 
 [[site.nav]]
 Home = "index.md"

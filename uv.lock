@@ -21,7 +21,7 @@ wheels = [
 ]
 
 [[package]]
-name = "dmarc-reporties-docs"
+name = "trustheader-docs"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
