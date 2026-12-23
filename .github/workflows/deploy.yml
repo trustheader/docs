@@ -35,10 +35,10 @@ jobs:
           persist-credentials: false
 
       - name: Set up just
-        uses: rknightion/.github/.github/actions/setup-just@6b87c19a6b37d32be7853f694fba290b0bd8a58c # v1.64.0
+        uses: rknightion/.github/.github/actions/setup-just@282c2e532e9f25650b5e4e9d45ccd67b64c02fab # v1.64.2
 
       - name: Set up uv
-        uses: rknightion/.github/.github/actions/setup-uv@6b87c19a6b37d32be7853f694fba290b0bd8a58c # v1.64.0
+        uses: rknightion/.github/.github/actions/setup-uv@282c2e532e9f25650b5e4e9d45ccd67b64c02fab # v1.64.2
 
       - name: Install locked dependencies
         run: uv sync --locked
@@ -52,7 +52,7 @@ jobs:
       # permission of this job.
       - name: Mint source repository read token
         id: source-token
-        uses: rknightion/.github/.github/actions/broker-token@6b87c19a6b37d32be7853f694fba290b0bd8a58c # v1.64.0
+        uses: rknightion/.github/.github/actions/broker-token@282c2e532e9f25650b5e4e9d45ccd67b64c02fab # v1.64.2
         with:
           permission-set: trustheader-docs-read
           role: trustheader-docs-read
@@ -98,7 +98,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up uv
-        uses: rknightion/.github/.github/actions/setup-uv@6b87c19a6b37d32be7853f694fba290b0bd8a58c # v1.64.0
+        uses: rknightion/.github/.github/actions/setup-uv@282c2e532e9f25650b5e4e9d45ccd67b64c02fab # v1.64.2
 
       - name: Install locked dependencies
         run: uv sync --locked
@@ -142,7 +142,7 @@ jobs:
       # environment variables. The role accepts this repository on main only and
       # can read one path.
       - name: Read the deploy credential
-        uses: rknightion/.github/.github/actions/bao-secret@6b87c19a6b37d32be7853f694fba290b0bd8a58c # v1.64.0
+        uses: rknightion/.github/.github/actions/bao-secret@282c2e532e9f25650b5e4e9d45ccd67b64c02fab # v1.64.2
         with:
           role: trustheader-docs
           path: ${{ vars.DEPLOY_SECRET_PATH }}
