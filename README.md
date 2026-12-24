@@ -11,7 +11,7 @@ The **content** lives in [`trustheader/trustheader`](https://github.com/trusthea
 under `docs/`, alongside a `docs.toml` manifest that declares the site's identity, its navigation
 and its exclusions. To correct a page, open a pull request there.
 
-TrustHeader is in active development. The site may ask you to sign in until it opens to everyone.
+The site is public.
 
 ## How it fits together
 
