@@ -294,3 +294,58 @@ validation = false
     else:
         assert result.returncode == 1, output
         assert diagnostic in output, output
+
+
+@pytest.mark.parametrize(
+    "override_block",
+    [
+        '[overrides.markdown_extensions."docs.custom_ext"]\n',
+        "[overrides.plugins.custom]\n",
+        '[overrides]\nhooks = ["docs/hook.py"]\n',
+        '[overrides]\nextra_javascript = ["js/extra.js"]\n',
+        '[overrides]\nextra_templates = ["custom.html"]\n',
+        '[overrides.theme]\ncustom_dir = "docs/templates"\n',
+        '[overrides.theme]\nname = "custom"\n',
+        '[overrides.theme]\nstatic_templates = ["custom.html"]\n',
+        '[overrides.extra]\npolyfills = ["js/polyfill.js"]\n',
+        "[overrides]\nstrict = false\n",
+        "[overrides.validation]\ninvalid_links = false\n",
+        '[overrides]\ndocs_dir = "other"\n',
+        '[overrides]\nsite_dir = "other"\n',
+        '[overrides]\nunknown_option = "value"\n',
+    ],
+)
+def test_disallowed_overrides_are_rejected(tmp_path: Path, override_block: str) -> None:
+    """Only allowlisted presentational keys may appear under [overrides]."""
+    path = tmp_path / "docs.toml"
+    path.write_text(MINIMAL_MANIFEST + "\n" + override_block, encoding="utf-8")
+    with pytest.raises(ManifestError):
+        manifest = load_manifest(path)
+        site_config(base_config(), manifest, SOURCE)
+
+
+def test_staging_only_copies_supported_documentation_files(tmp_path: Path) -> None:
+    """Non-documentation files in source docs/ are omitted from the staged tree."""
+    source = write_source(
+        tmp_path,
+        MINIMAL_MANIFEST,
+        {
+            "index.md": "# Home\n",
+            "api/schema.json": '{"ok": true}\n',
+            "images/logo.svg": "<svg></svg>\n",
+            "__init__.py": "",
+            "helper.py": "VALUE = 1\n",
+            "scripts/check.sh": "#!/bin/sh\n",
+            "scripts/widget.js": "console.log(1);\n",
+        },
+    )
+    work = tmp_path / "work"
+    stage(source, work, SOURCE, base_config(), BRAND_CSS)
+
+    assert (work / "docs/index.md").is_file()
+    assert (work / "docs/api/schema.json").is_file()
+    assert (work / "docs/images/logo.svg").is_file()
+    assert not (work / "docs/__init__.py").exists()
+    assert not (work / "docs/helper.py").exists()
+    assert not (work / "docs/scripts/check.sh").exists()
+    assert not (work / "docs/scripts/widget.js").exists()
