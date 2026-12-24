@@ -16,14 +16,16 @@ concurrency:
 permissions:
   contents: read
 
-# Two jobs, because each credential step joins the maintainer's private network
-# and a runner can do that once. It also keeps the deploy credential away from
-# the build. Both jobs run on main only: a manual run can be aimed at any ref.
+# Three jobs: staging fetches and filters source content with the read token,
+# build renders the staged tree with no credentials or OIDC token, and deploy
+# publishes the verified site with the deploy credential. Each credential step
+# joins the maintainer's private network once, and all jobs run on main only:
+# a manual run can be aimed at any ref.
 jobs:
-  build:
+  stage:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     permissions:
       contents: read
       id-token: write # exchanged for a short-lived source read token
@@ -59,10 +61,47 @@ jobs:
           tailscale-client-id: ${{ secrets.TS_WIF_CLIENT_ID }}
           tailscale-audience: ${{ secrets.TS_WIF_AUDIENCE }}
 
-      - name: Build documentation
+      - name: Stage documentation
         env:
           DOCS_READ_TOKEN: ${{ steps.source-token.outputs.token }}
-        run: uv run --locked python scripts/build_docs.py
+        run: uv run --locked python scripts/build_docs.py --stage-only
+
+      - name: Hand the staged tree to the build job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: staged
+          path: build-work/staged/
+          if-no-files-found: error
+          retention-days: 1
+
+  build:
+    needs: [stage]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout site tooling
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up uv
+        uses: rknightion/.github/.github/actions/setup-uv@296391240ac63a6a9b2d9a1682ff0fe0d96e04f6 # v1.65.0
+
+      - name: Install locked dependencies
+        run: uv sync --locked
+
+      - name: Fetch the staged tree
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: staged
+          path: build-work/staged
+
+      - name: Build documentation
+        run: uv run --locked python scripts/build_docs.py --render-staged
 
       # The build is strict, so a broken link or a dangling anchor has already
       # failed by here. This proves the artifact the deploy will actually upload.
