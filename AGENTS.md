@@ -16,10 +16,11 @@ configuration, the deployment workflow, and the tests that pin the build contrac
 ## Do not weaken the gates
 
 `shared/base.toml` sets `strict = true` and the link and anchor validation block, and a manifest
-override cannot relax them: `site_config()` in `scripts/build_docs.py` strips `strict`,
-`validation`, `docs_dir` and `site_dir` from any override before writing the generated
-configuration, and `tests/test_build_docs.py` pins that behaviour. Removing that strip would let a
-content change silently turn link checking off.
+override cannot relax them: `validate_overrides()` in `scripts/build_docs.py` (invoked from both
+`load_manifest()` and `site_config()`) restricts `[overrides]` to an explicit allowlist of
+presentational keys and raises `ManifestError` for any other key, including `strict`, `validation`,
+`docs_dir` and `site_dir`, and `tests/test_build_docs.py` pins that behaviour. Removing that
+allowlist would let a content change turn link checking off or alter the renderer configuration.
 
 `MANDATORY_EXCLUDES` in `scripts/build_docs.py` removes working state that must never publish,
 regardless of what a manifest says. It is applied before the manifest's own exclusions.
