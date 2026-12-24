@@ -23,10 +23,11 @@ trustheader/trustheader        trustheader/docs
                                                 └─▶ docs.trustheader.app
 ```
 
-`docs.toml` may set identity, navigation, exclusions and presentational overrides. It **cannot**
-relax `strict`, the validation block, or the docs and site directories. Those are stripped from any
-override before the generated configuration is written, so a content change can never turn a gate
-off. `tests/test_build_docs.py` pins that.
+`docs.toml` may set identity, navigation, exclusions and allowlisted presentational overrides. It
+**cannot** relax `strict`, the validation block, or the docs and site directories, nor supply
+extensions, plugins or scripts. Any non-allowlisted `[overrides]` key raises `ManifestError` before
+the generated configuration is written, so a content change can never turn a gate off.
+`tests/test_build_docs.py` pins that.
 
 ## Build it locally
 
@@ -56,13 +57,14 @@ ignored by git and always rebuilt.
 `.github/workflows/deploy.yml` runs on push to `main`, on a `docs-update` repository dispatch from
 the main repository, daily at 06:00 UTC, and by hand. It deploys from `main` only.
 
-One job builds the site and another deploys it. The scheduled run skips the deploy when the rendered
-files, the Worker configuration and the Wrangler toolchain match a verified publication that
-Cloudflare is still serving. Missing evidence or an API failure runs the full deployment.
+Separate jobs stage the source content, render the site without OIDC or repository tokens, and
+deploy it. The scheduled run skips the deploy when the rendered files, the Worker configuration and
+the Wrangler toolchain match a verified publication that Cloudflare is still serving. Missing
+evidence or an API failure runs the full deployment.
 
-Both jobs mint their credentials for the run from the maintainer's credential broker, against the
-job's GitHub OIDC token. The repository stores no access token. Pull requests get no secret and no
-OIDC token.
+Only the staging and deploy jobs mint credentials from the maintainer's credential broker, against
+each job's GitHub OIDC token. The repository stores no access token. Pull requests and the
+rendering job get no secret and no OIDC token.
 
 ## Layout
 
