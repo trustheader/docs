@@ -16,11 +16,11 @@ concurrency:
 permissions:
   contents: read
 
-# Three jobs: staging fetches and filters source content with the read token,
-# build renders the staged tree with no credentials or OIDC token, and deploy
-# publishes the verified site with the deploy credential. Each credential step
-# joins the maintainer's private network once, and all jobs run on main only:
-# a manual run can be aimed at any ref.
+# Three jobs: staging fetches and filters content from the public source
+# repository, build renders the staged tree with no credentials or OIDC token,
+# and deploy publishes the verified site with the deploy credential. Only deploy
+# joins the maintainer's private network. All jobs run on main only: a manual
+# run can be aimed at any ref.
 jobs:
   stage:
     if: github.ref == 'refs/heads/main'
@@ -28,7 +28,6 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
-      id-token: write # exchanged for a short-lived source read token
 
     steps:
       - name: Checkout site tooling
@@ -48,22 +47,7 @@ jobs:
       - name: Validate the build contract
         run: just test
 
-      # Reads the source repository and nothing else. Minted for this run, so no
-      # durable GitHub credential exists here. The source is private for now:
-      # once it is public, remove this step, the token below and the id-token
-      # permission of this job.
-      - name: Mint source repository read token
-        id: source-token
-        uses: rknightion/.github/.github/actions/broker-token@296391240ac63a6a9b2d9a1682ff0fe0d96e04f6 # v1.65.0
-        with:
-          permission-set: trustheader-docs-read
-          role: trustheader-docs-read
-          tailscale-client-id: ${{ secrets.TS_WIF_CLIENT_ID }}
-          tailscale-audience: ${{ secrets.TS_WIF_AUDIENCE }}
-
       - name: Stage documentation
-        env:
-          DOCS_READ_TOKEN: ${{ steps.source-token.outputs.token }}
         run: uv run --locked python scripts/build_docs.py --stage-only
 
       - name: Hand the staged tree to the build job

@@ -45,8 +45,7 @@ uv run --locked python scripts/build_docs.py --source-root ../trustheader
 `just check` checks formatting, lints, type-checks, runs the tests and runs the strict build against
 a small synthetic source. `just fmt` applies formatting.
 
-Without `--source-root` the script clones the main repository. While that repository is private, the
-clone needs a token in `DOCS_READ_TOKEN`.
+Without `--source-root` the script clones the main repository, which is public.
 
 The build is strict. A navigation entry pointing at a file that does not exist or is excluded, a
 broken internal link, or a dangling heading anchor fails the build. Output lands in `site/`, which is
