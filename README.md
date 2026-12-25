@@ -11,7 +11,7 @@ The **content** lives in [`trustheader/trustheader`](https://github.com/trusthea
 under `docs/`, alongside a `docs.toml` manifest that declares the site's identity, its navigation
 and its exclusions. To correct a page, open a pull request there.
 
-TrustHeader is in active development. The site may ask you to sign in until it opens to everyone.
+The site is public.
 
 ## How it fits together
 
@@ -45,8 +45,7 @@ uv run --locked python scripts/build_docs.py --source-root ../trustheader
 `just check` checks formatting, lints, type-checks, runs the tests and runs the strict build against
 a small synthetic source. `just fmt` applies formatting.
 
-Without `--source-root` the script clones the main repository. While that repository is private, the
-clone needs a token in `DOCS_READ_TOKEN`.
+Without `--source-root` the script clones the main repository, which is public.
 
 The build is strict. A navigation entry pointing at a file that does not exist or is excluded, a
 broken internal link, or a dangling heading anchor fails the build. Output lands in `site/`, which is

@@ -37,9 +37,6 @@ The deployment workflow mints its credentials for each run against the job's OID
 stored access token. Pull request jobs get no secret and no `id-token` permission. Only jobs guarded
 to `main` may have either. Never print, log or commit a secret value.
 
-The source read token exists because the product repository is private for now. Once that repository
-is public the clone needs no token, and the minting step can go.
-
 ## Task interface
 
 ```bash
