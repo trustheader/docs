@@ -120,11 +120,11 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up uv
-        uses: rknightion/.github/.github/actions/setup-uv@2a7445a6d28b0e02e7cc315ec42d1e670746f35e # v1.68.0
-
-      - name: Install locked dependencies
-        run: uv sync --locked
+      # scripts/publication.py uses only the Python standard library.
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
 
       - name: Fetch the built site
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -151,7 +151,7 @@ jobs:
         continue-on-error: true
         env:
           WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/docs-wrangler-dry-run.jsonl
-        run: NODE_VERSION="$(node --version)" uv run --locked python scripts/publication.py fingerprint
+        run: NODE_VERSION="$(node --version)" python3 scripts/publication.py fingerprint
 
       # A receipt is only an optimization hint. It does not supply any assets
       # or configuration and cannot skip a run without Cloudflare read-back.
@@ -182,7 +182,7 @@ jobs:
         env:
           FINGERPRINT: ${{ steps.fingerprint.outputs.fingerprint }}
           PUBLICATION_RECEIPT: ${{ runner.temp }}/docs-publication.json
-        run: uv run --locked python scripts/publication.py check
+        run: python3 scripts/publication.py check
 
       - name: Deploy to Cloudflare Workers
         if: steps.publication.outputs.skip != 'true'
@@ -201,7 +201,7 @@ jobs:
           PUBLICATION_RECEIPT: ${{ runner.temp }}/docs-publication.json
           WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/docs-wrangler-deploy.jsonl
           WRANGLER_VERSION: ${{ steps.fingerprint.outputs.wrangler }}
-        run: uv run --locked python scripts/publication.py record
+        run: python3 scripts/publication.py record
 
       - name: Save verified publication receipt
         if: steps.receipt.outputs.recorded == 'true'

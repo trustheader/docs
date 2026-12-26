@@ -1,6 +1,9 @@
 """Scheduled publication requires matching artifacts and live Worker state."""
 
 import json
+import os
+import re
+import subprocess
 import sys
 from email.message import Message
 from io import BytesIO, StringIO
@@ -28,6 +31,189 @@ def test_wrangler_uses_a_single_locked_version():
     assert publication.SEMVER.fullmatch(version)
     assert packages[""]["devDependencies"]["wrangler"] == version
     assert packages["node_modules/wrangler"]["version"] == version
+
+
+def _workflow_job_steps(workflow: str, job_name: str) -> list[dict[str, object]]:
+    """Extract parsed steps (uses, with, run) for a named job in a GitHub Actions workflow."""
+    lines = workflow.splitlines()
+    in_jobs = False
+    in_job = False
+    in_steps = False
+    steps: list[dict[str, object]] = []
+    current: dict[str, object] | None = None
+    in_with = False
+    in_run_block = False
+
+    def strip_comment(value: str) -> str:
+        return re.sub(r"\s+#.*$", "", value).strip()
+
+    for line in lines:
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        indent = len(line) - len(line.lstrip(" "))
+        if indent == 0:
+            in_jobs = stripped == "jobs:"
+            in_job = False
+            in_steps = False
+            continue
+        if not in_jobs:
+            continue
+        if indent == 2 and stripped.endswith(":"):
+            in_job = stripped[:-1] == job_name
+            in_steps = False
+            current = None
+            in_with = False
+            in_run_block = False
+            continue
+        if not in_job:
+            continue
+        if indent == 4:
+            in_steps = stripped == "steps:"
+            current = None
+            in_with = False
+            in_run_block = False
+            continue
+        if not in_steps:
+            continue
+        if indent == 6 and stripped.startswith("- "):
+            current = {"uses": "", "with": {}, "run": ""}
+            steps.append(current)
+            in_with = False
+            in_run_block = False
+            entry = stripped[2:].strip()
+            key, _, val = entry.partition(":")
+            if key == "uses":
+                current["uses"] = strip_comment(val)
+            elif key == "run":
+                val = val.strip()
+                if val in ("|", ">", "|-", ">-"):
+                    in_run_block = True
+                else:
+                    current["run"] = val
+            continue
+        if current is None:
+            continue
+        if in_run_block:
+            if indent >= 10:
+                existing = str(current["run"])
+                current["run"] = f"{existing}\n{stripped}" if existing else stripped
+                continue
+            in_run_block = False
+        if indent == 8:
+            in_with = False
+            key, _, val = stripped.partition(":")
+            if key == "uses":
+                current["uses"] = strip_comment(val)
+            elif key == "with":
+                in_with = True
+            elif key == "run":
+                val = val.strip()
+                if val in ("|", ">", "|-", ">-"):
+                    in_run_block = True
+                else:
+                    current["run"] = val
+        elif in_with and indent == 10:
+            key, _, val = stripped.partition(":")
+            with_map = current["with"]
+            assert isinstance(with_map, dict)
+            with_map[key.strip()] = strip_comment(val).strip("'\"")
+    return steps
+
+
+def test_deploy_job_runs_publication_script_with_setup_python():
+    """The deploy job runs stdlib-only scripts/publication.py via setup-python without uv."""
+    root = Path(__file__).resolve().parents[1]
+    workflow = (root / ".github/workflows/deploy.yml").read_text(encoding="utf-8")
+    deploy_steps = _workflow_job_steps(workflow, "deploy")
+    assert deploy_steps, "deploy job must have steps"
+
+    uses_values = [str(step["uses"]) for step in deploy_steps if step["uses"]]
+    assert not any("setup-uv" in uses for uses in uses_values), (
+        f"deploy job must not use setup-uv: {uses_values}"
+    )
+
+    setup_python_steps = [
+        step for step in deploy_steps if str(step["uses"]).startswith("actions/setup-python@")
+    ]
+    assert len(setup_python_steps) == 1, (
+        f"deploy job must configure actions/setup-python once: {uses_values}"
+    )
+    python_uses = str(setup_python_steps[0]["uses"])
+    assert re.fullmatch(r"actions/setup-python@[0-9a-f]{40}", python_uses), (
+        f"actions/setup-python must be SHA-pinned: {python_uses}"
+    )
+    python_with = setup_python_steps[0]["with"]
+    assert isinstance(python_with, dict)
+    assert python_with.get("python-version-file") == ".python-version"
+    assert not python_with.get("cache"), (
+        f"deploy job setup-python must not enable a package cache: {python_with}"
+    )
+    assert not python_with.get("cache-dependency-path"), (
+        f"deploy job setup-python must not set cache-dependency-path: {python_with}"
+    )
+
+    runs = [str(step["run"]) for step in deploy_steps if step["run"]]
+    for cmd in runs:
+        assert not re.search(r"\buv\b", cmd), f"deploy job must not invoke uv: {cmd!r}"
+    for mode in ("fingerprint", "check", "record"):
+        assert any(f"python3 scripts/publication.py {mode}" in cmd for cmd in runs), (
+            f"deploy job must run scripts/publication.py {mode} with python3"
+        )
+
+    assert any(uses.startswith("actions/cache/restore@") for uses in uses_values), (
+        "deploy job must keep the publication receipt restore cache step"
+    )
+    assert any(uses.startswith("actions/cache/save@") for uses in uses_values), (
+        "deploy job must keep the publication receipt save cache step"
+    )
+
+    for job_name in ("stage", "build"):
+        job_steps = _workflow_job_steps(workflow, job_name)
+        assert any("setup-uv" in str(step["uses"]) for step in job_steps), (
+            f"{job_name} job must keep setup-uv"
+        )
+        assert any("uv sync --locked" in str(step["run"]) for step in job_steps), (
+            f"{job_name} job must keep uv sync --locked"
+        )
+
+
+def test_publication_script_runs_with_plain_python_stdlib(tmp_path):
+    """scripts/publication.py must execute cleanly with stdlib-only Python and no virtualenv."""
+    root = Path(__file__).resolve().parents[1]
+    site = tmp_path / "site"
+    site.mkdir()
+    (site / "index.html").write_text("fixture docs", encoding="utf-8")
+    config = tmp_path / "wrangler.jsonc"
+    config.write_text('{"assets":{"directory":"./site"}}', encoding="utf-8")
+    wrangler_output = tmp_path / "wrangler.jsonl"
+    wrangler_output.write_text(
+        json.dumps({"type": "wrangler-session", "version": 1, "wrangler_version": "4.100.0"}),
+        encoding="utf-8",
+    )
+    github_output = tmp_path / "github-output"
+    env = {key: value for key, value in os.environ.items() if key != "VIRTUAL_ENV"}
+    env.update(
+        {
+            "WRANGLER_OUTPUT_FILE_PATH": str(wrangler_output),
+            "NODE_VERSION": "v26.0.0",
+            "GITHUB_OUTPUT": str(github_output),
+        }
+    )
+
+    subprocess.run(
+        [sys.executable, "-I", "-S", str(root / "scripts/publication.py"), "fingerprint"],
+        cwd=tmp_path,
+        env=env,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+    expected = fingerprint(site, config, "4.100.0", "v26.0.0")
+    assert (
+        github_output.read_text(encoding="utf-8") == f"wrangler=4.100.0\nfingerprint={expected}\n"
+    )
 
 
 @pytest.fixture
