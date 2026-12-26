@@ -44,9 +44,13 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "26"
+          cache: npm
+
+      - name: Install the Worker toolchain
+        run: npm ci
 
       - name: Validate the Worker configuration
-        run: npx --yes wrangler@4 deploy --dry-run
+        run: ./node_modules/.bin/wrangler deploy --dry-run
 
   actionlint:
     permissions:

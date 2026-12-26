@@ -43,7 +43,9 @@ to `main` may have either. Never print, log or commit a secret value.
 just setup
 just check
 uv run --locked python scripts/build_docs.py --source-root ../trustheader
-npx --yes wrangler@4 deploy --dry-run
+# With Node.js 26:
+npm ci
+./node_modules/.bin/wrangler deploy --dry-run
 ```
 
 Run `just` with stdin from `/dev/null`. `just check` runs formatting, lint, type checks, the

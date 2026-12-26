@@ -56,14 +56,15 @@ ignored by git and always rebuilt.
 `.github/workflows/deploy.yml` runs on push to `main`, on a `docs-update` repository dispatch from
 the main repository, daily at 06:00 UTC, and by hand. It deploys from `main` only.
 
-Separate jobs stage the source content, render the site without OIDC or repository tokens, and
-deploy it. The scheduled run skips the deploy when the rendered files, the Worker configuration and
-the Wrangler toolchain match a verified publication that Cloudflare is still serving. Missing
-evidence or an API failure runs the full deployment.
+Separate jobs stage content from the public source repository, render the staged content, and
+deploy the verified site. The scheduled run skips the deploy when the rendered files, the Worker
+configuration and the Wrangler toolchain match a verified publication that Cloudflare is still
+serving. Missing evidence or an API failure runs the full deployment.
 
-Only the staging and deploy jobs mint credentials from the maintainer's credential broker, against
-each job's GitHub OIDC token. The repository stores no access token. Pull requests and the
-rendering job get no secret and no OIDC token.
+Only the `deploy` job can request a GitHub OIDC token. It exchanges that token for a Cloudflare
+deploy credential through the broker. The `stage` and `build` jobs have read-only repository
+permissions and do not use OIDC or the broker. Pull request jobs get no OIDC token or deploy
+credential. The repository stores no deploy access token.
 
 ## Layout
 

@@ -15,6 +15,21 @@ from scripts import publication
 from scripts.publication import fingerprint, matches, snapshot
 
 
+def test_wrangler_uses_a_single_locked_version():
+    root = Path(__file__).resolve().parents[1]
+    for name in (".github/workflows/ci.yml", ".github/workflows/deploy.yml", "justfile"):
+        assert "wrangler@" not in (root / name).read_text(), (
+            f"{name} must use the locally installed Wrangler"
+        )
+
+    manifest = json.loads((root / "package.json").read_text())
+    packages = json.loads((root / "package-lock.json").read_text())["packages"]
+    version = manifest["devDependencies"]["wrangler"]
+    assert publication.SEMVER.fullmatch(version)
+    assert packages[""]["devDependencies"]["wrangler"] == version
+    assert packages["node_modules/wrangler"]["version"] == version
+
+
 @pytest.fixture
 def tree(tmp_path):
     site = tmp_path / "site"

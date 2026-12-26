@@ -1,0 +1,7 @@
+{
+  "name": "trustheader-docs",
+  "private": true,
+  "devDependencies": {
+    "wrangler": "4.177.0"
+  }
+}

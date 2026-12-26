@@ -26,7 +26,8 @@ test:
 cloud-bootstrap:
     uv sync --locked
     if ! fnm exec --using=26 -- node --version >/dev/null 2>&1; then fnm install 26; fi
-    npm_config_audit=false npm_config_fund=false just cloud-node npx --yes wrangler@4 --version
+    npm_config_audit=false npm_config_fund=false just cloud-node npm ci
+    just cloud-node ./node_modules/.bin/wrangler --version
 
 [positional-arguments]
 cloud-node command *args:
@@ -50,4 +51,4 @@ cloud-fixture:
     test ! -e site/superpowers
 
 cloud-check: check
-    just cloud-node npx --yes wrangler@4 deploy --dry-run
+    just cloud-node ./node_modules/.bin/wrangler deploy --dry-run

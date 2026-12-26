@@ -138,10 +138,13 @@ jobs:
           node-version: "26"
           package-manager-cache: false
 
+      - name: Install the Worker toolchain
+        run: npm ci
+
       - name: Validate the Worker configuration
         env:
           WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/docs-wrangler-dry-run.jsonl
-        run: npx --yes wrangler@4 deploy --config wrangler.jsonc --dry-run
+        run: ./node_modules/.bin/wrangler deploy --config wrangler.jsonc --dry-run
 
       - name: Fingerprint verified assets and configuration
         id: fingerprint
@@ -184,14 +187,10 @@ jobs:
       - name: Deploy to Cloudflare Workers
         if: steps.publication.outputs.skip != 'true'
         id: deploy
-        uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4
         env:
+          FINGERPRINT: ${{ steps.fingerprint.outputs.fingerprint }}
           WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/docs-wrangler-deploy.jsonl
-        with:
-          command: deploy --config wrangler.jsonc --message docs-publication-v1-${{ steps.fingerprint.outputs.fingerprint }}
-          wranglerVersion: ${{ steps.fingerprint.outputs.wrangler }}
-          apiToken: ${{ env.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ env.CLOUDFLARE_ACCOUNT_ID }}
+        run: ./node_modules/.bin/wrangler deploy --config wrangler.jsonc --message "docs-publication-v1-${FINGERPRINT}"
 
       - name: Verify the published version and record its configuration
         id: receipt
