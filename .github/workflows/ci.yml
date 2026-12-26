@@ -27,10 +27,10 @@ jobs:
           persist-credentials: false
 
       - name: Set up just
-        uses: rknightion/.github/.github/actions/setup-just@97bf28985eafdc3d0eeddeff9c639e27c7a04ecf # v1.67.2
+        uses: rknightion/.github/.github/actions/setup-just@2a7445a6d28b0e02e7cc315ec42d1e670746f35e # v1.68.0
 
       - name: Set up uv
-        uses: rknightion/.github/.github/actions/setup-uv@97bf28985eafdc3d0eeddeff9c639e27c7a04ecf # v1.67.2
+        uses: rknightion/.github/.github/actions/setup-uv@2a7445a6d28b0e02e7cc315ec42d1e670746f35e # v1.68.0
 
       - name: Install locked dependencies
         run: uv sync --locked
@@ -55,7 +55,7 @@ jobs:
   actionlint:
     permissions:
       contents: read
-    uses: rknightion/.github/.github/workflows/actionlint.yml@97bf28985eafdc3d0eeddeff9c639e27c7a04ecf # v1.67.2
+    uses: rknightion/.github/.github/workflows/actionlint.yml@2a7445a6d28b0e02e7cc315ec42d1e670746f35e # v1.68.0
 
   # Fails the pull request on any finding (enforce).
   zizmor:
@@ -63,7 +63,7 @@ jobs:
       contents: read
       security-events: write
       actions: read
-    uses: rknightion/.github/.github/workflows/zizmor.yml@97bf28985eafdc3d0eeddeff9c639e27c7a04ecf # v1.67.2
+    uses: rknightion/.github/.github/workflows/zizmor.yml@2a7445a6d28b0e02e7cc315ec42d1e670746f35e # v1.68.0
     with:
       enforce: true
 
