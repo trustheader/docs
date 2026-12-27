@@ -36,10 +36,10 @@ jobs:
           persist-credentials: false
 
       - name: Set up just
-        uses: rknightion/.github/.github/actions/setup-just@2a7445a6d28b0e02e7cc315ec42d1e670746f35e # v1.68.0
+        uses: rknightion/.github/.github/actions/setup-just@3d77032df47706a708540206e0ed9b9fabe2661a # v1.68.1
 
       - name: Set up uv
-        uses: rknightion/.github/.github/actions/setup-uv@2a7445a6d28b0e02e7cc315ec42d1e670746f35e # v1.68.0
+        uses: rknightion/.github/.github/actions/setup-uv@3d77032df47706a708540206e0ed9b9fabe2661a # v1.68.1
 
       - name: Install locked dependencies
         run: uv sync --locked
@@ -73,7 +73,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up uv
-        uses: rknightion/.github/.github/actions/setup-uv@2a7445a6d28b0e02e7cc315ec42d1e670746f35e # v1.68.0
+        uses: rknightion/.github/.github/actions/setup-uv@3d77032df47706a708540206e0ed9b9fabe2661a # v1.68.1
 
       - name: Install locked dependencies
         run: uv sync --locked
@@ -168,7 +168,7 @@ jobs:
       # environment variables. The role accepts this repository on main only and
       # can read one path.
       - name: Read the deploy credential
-        uses: rknightion/.github/.github/actions/bao-secret@2a7445a6d28b0e02e7cc315ec42d1e670746f35e # v1.68.0
+        uses: rknightion/.github/.github/actions/bao-secret@3d77032df47706a708540206e0ed9b9fabe2661a # v1.68.1
         with:
           role: trustheader-docs
           path: ${{ vars.DEPLOY_SECRET_PATH }}
