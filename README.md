@@ -1,17 +1,11 @@
 # TrustHeader documentation site
 
-Build and deployment for <https://docs.trustheader.app>, the documentation of
-[TrustHeader](https://github.com/trustheader/trustheader), a self-hosted email-security reporting
-and posture platform.
+This repository builds and deploys the [TrustHeader documentation site](https://docs.trustheader.app/)
+with Zensical and Cloudflare Workers. It owns the theme, build, validation tests and deployment.
 
-This repository owns the **presentation**: the theme, the strict build, the validation tests, the
-Cloudflare Worker configuration and the deployment workflow. It carries no product documentation.
-
-The **content** lives in [`trustheader/trustheader`](https://github.com/trustheader/trustheader),
-under `docs/`, alongside a `docs.toml` manifest that declares the site's identity, its navigation
-and its exclusions. To correct a page, open a pull request there.
-
-The site is public.
+To correct a page, edit the [product documentation](https://github.com/trustheader/trustheader/tree/main/docs)
+in `trustheader/trustheader`. To change the navigation, edit the
+[site manifest](https://github.com/trustheader/trustheader/blob/main/docs.toml) there.
 
 ## How it fits together
 
@@ -38,14 +32,15 @@ Python 3.15 and the locked dependencies.
 just setup
 just check
 
-# Build the real pages from a checkout of the main repository:
-uv run --locked python scripts/build_docs.py --source-root ../trustheader
+# Build the public documentation:
+uv run --locked python scripts/build_docs.py
 ```
 
 `just check` checks formatting, lints, type-checks, runs the tests and runs the strict build against
 a small synthetic source. `just fmt` applies formatting.
 
-Without `--source-root` the script clones the main repository, which is public.
+The build clones the product repository. To preview unpublished edits, pass
+`--source-root ../trustheader` with the path to your local checkout.
 
 The build is strict. A navigation entry pointing at a file that does not exist or is excluded, a
 broken internal link, or a dangling heading anchor fails the build. Output lands in `site/`, which is
