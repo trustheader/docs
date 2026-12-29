@@ -1,7 +1,6 @@
 {
   "source": {
     "name": "trustheader",
-    "url": "https://github.com/trustheader/trustheader",
-    "local_dir": "trustheader"
+    "url": "https://github.com/trustheader/trustheader"
   }
 }
