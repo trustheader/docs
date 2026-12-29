@@ -11,7 +11,6 @@ product content.
 from __future__ import annotations
 
 import argparse
-import base64
 import copy
 import json
 import os
@@ -317,23 +316,12 @@ def run(command: list[str], *, cwd: Path, env: dict[str, str] | None = None) -> 
     subprocess.run(command, cwd=cwd, env=env, check=True)
 
 
-def clone_source(source: dict[str, str], destination: Path, token: str | None) -> Path:
-    """Clone the source repository without putting the token in the URL or argv."""
+def clone_source(source: dict[str, str], destination: Path) -> Path:
+    """Clone the public source repository."""
     destination.parent.mkdir(parents=True, exist_ok=True)
-    env = os.environ.copy()
-    if token:
-        basic = base64.b64encode(f"x-access-token:{token}".encode()).decode("ascii")
-        env.update(
-            {
-                "GIT_CONFIG_COUNT": "1",
-                "GIT_CONFIG_KEY_0": "http.extraHeader",
-                "GIT_CONFIG_VALUE_0": f"Authorization: Basic {basic}",
-            }
-        )
     run(
         ["git", "clone", "--depth", "1", "--filter=blob:none", source["url"], str(destination)],
         cwd=destination.parent,
-        env=env,
     )
     return destination
 
@@ -474,7 +462,7 @@ def build(args: argparse.Namespace) -> None:
     if args.source_root:
         source_dir = Path(args.source_root).resolve()
     else:
-        source_dir = clone_source(source, work / "source", os.environ.get("DOCS_READ_TOKEN"))
+        source_dir = clone_source(source, work / "source")
 
     stage(
         source_dir,

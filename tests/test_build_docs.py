@@ -10,12 +10,14 @@ from __future__ import annotations
 import subprocess
 import sys
 import tomllib
+from argparse import Namespace
 from pathlib import Path
 
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from scripts import build_docs
 from scripts.build_docs import (
     ManifestError,
     collect_nav_paths,
@@ -432,6 +434,38 @@ def test_assets_rejects_unsupported_keys_and_paths(tmp_path: Path, assets_block:
     path.write_text(MINIMAL_MANIFEST + "\n" + assets_block, encoding="utf-8")
     with pytest.raises(ManifestError):
         load_manifest(path)
+
+
+def test_public_source_clone_does_not_inject_authorization(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Staging clones the public source even if a legacy token is set."""
+    repo = Path(build_docs.__file__).resolve().parents[1]
+    for directory in ("assets", "shared"):
+        (tmp_path / directory).symlink_to(repo / directory, target_is_directory=True)
+    monkeypatch.setattr(build_docs, "__file__", str(tmp_path / "scripts/build_docs.py"))
+    monkeypatch.setenv("DOCS_READ_TOKEN", "placeholder-token")
+    monkeypatch.delenv("GIT_CONFIG_KEY_0", raising=False)
+
+    def fake_git(command: list[str], *, cwd: Path, env: dict[str, str] | None = None) -> None:
+        assert command[:2] == ["git", "clone"]
+        assert command[-2:] == [SOURCE["url"], str(cwd / "source")]
+        if env is not None and env.get("GIT_CONFIG_KEY_0") == "http.extraHeader":
+            pytest.fail(
+                "public source clone must not inject an HTTP authorization header", pytrace=False
+            )
+        write_source(cwd, MINIMAL_MANIFEST, {"index.md": "# Home\n"})
+
+    monkeypatch.setattr(build_docs, "run", fake_git)
+    build_docs.build(
+        Namespace(
+            config=str(repo / "docs-source.json"),
+            render_staged=False,
+            source_root=None,
+            stage_only=True,
+        )
+    )
+    assert (tmp_path / "build-work/staged/docs/index.md").is_file()
 
 
 def test_render_command_uses_python_safe_path_mode() -> None:
